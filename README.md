@@ -2,7 +2,7 @@
 
 A falling-blocks puzzle game set in a crystal well. Every piece is a cut gem, full lines shatter into prism shards, and the aurora sky changes colour each level.
 
-Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings → Pages → main branch). One file, no install. On phones you play with touch buttons and gestures. On a computer you use the keyboard.
+Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings → Pages → main branch). No install or build step. On phones you play with touch buttons and gestures. On a computer you use the keyboard.
 
 ## What makes it different
 
@@ -33,6 +33,29 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 ## Scoring
 
 Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Stone block cleared +30 × level. Combo +50 × combo × level. Gem +250 each × level. Perfect clear +2000 × level. Prism Time doubles everything. Drops score 1 point per row (soft) or 2 per row (hard).
+
+## Project layout
+
+| File | What it holds |
+|---|---|
+| `index.html` | Page structure: well, side panels, touch pad, menus |
+| `css/prismfall.css` | All styling and animations |
+| `js/core.js` | **Game rules** with no screen or sound code: pieces and 7-bag, rotation and wall kicks, collision, line clears, scoring, Prism meter, levels, worlds, stone rows. This is what the tests check |
+| `js/shell.js` | Shared setup: colours, timings, saved settings |
+| `js/audio.js` | Music and sound effects (files in `audio/`, synth fallback) |
+| `js/render.js` | Gem sprites, the well, HUD, sky and shatter effects, screen layout |
+| `js/game.js` | Runs a game: applies the rules, game loop, menus, keyboard and touch input |
+
+Change a rule (points, speeds, world settings) in `js/core.js`, then run the tests.
+
+## Tests
+
+You need [Node.js](https://nodejs.org) 18 or newer.
+
+- `npm test` runs 50 rule tests in about a second: bag fairness, rotation and wall kicks, collision, line clears, every scoring bonus, Prism charge, level and world changes, stone rows, plus 2,000 simulated drops
+- `npm run test:browser` opens the real game in a headless browser (desktop and phone sizes), plays it, forces a Prism Burst, pauses and plays to game over, and fails on any JavaScript error. First run `npm i -D playwright && npx playwright install chromium`
+
+GitHub runs both automatically on every push (see the Actions tab).
 
 ## Name note
 

@@ -1,0 +1,11 @@
+{
+  "name": "prismfall",
+  "version": "1.1.0",
+  "private": true,
+  "description": "PRISMFALL — a falling-gems puzzle game in a crystal well",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:browser": "node test/browser/smoke.cjs"
+  },
+  "license": "UNLICENSED"
+}

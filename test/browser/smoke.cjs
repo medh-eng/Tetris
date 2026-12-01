@@ -1,0 +1,76 @@
+/* Browser smoke test: opens index.html straight from disk (file://, like a player double-clicking it),
+   starts a game, plays it, forces a Prism Burst, pauses, and plays to game over.
+   Needs Playwright: npm i -D playwright && npx playwright install chromium   then: npm run test:browser */
+const path = require('path');
+const { chromium } = require('playwright');
+
+const url = 'file://' + path.resolve(__dirname, '../../index.html');
+const fail = m => { console.error('FAIL:', m); process.exitCode = 1; };
+const ok = m => console.log('ok -', m);
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  for (const vp of [{ name: 'desktop', width: 1280, height: 800 }, { name: 'phone', width: 390, height: 844, isMobile: true, hasTouch: true }]) {
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|net::/.test(m.text())) errors.push(m.text()); });
+    await page.goto(url);
+    await page.waitForTimeout(300);
+    const t = `[${vp.name}]`;
+
+    const modes = await page.$$eval('#modes .mc', b => b.length);
+    modes === 4 ? ok(`${t} menu lists 4 modes`) : fail(`${t} menu has ${modes} modes`);
+
+    await page.click('.mc[data-m="marathon"]');
+    if (await page.isVisible('#ovHow')) await page.click('#bHowOk');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    ok(`${t} countdown finishes and play starts`);
+
+    const g0 = await page.evaluate(() => ({ q: G.q.length, cur: !!G.cur, level: G.level }));
+    g0.q === 6 && g0.cur && g0.level === 1 ? ok(`${t} game state initialised`) : fail(`${t} bad start state ${JSON.stringify(g0)}`);
+
+    const x0 = await page.evaluate(() => G.cur.x);
+    await page.keyboard.press('ArrowLeft');
+    const x1 = await page.evaluate(() => G.cur.x);
+    x1 === x0 - 1 ? ok(`${t} left arrow moves the piece`) : fail(`${t} piece x ${x0} -> ${x1}`);
+
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(100);
+    const s1 = await page.evaluate(() => G.score);
+    s1 > 0 ? ok(`${t} hard drop scores (${s1})`) : fail(`${t} hard drop gave no score`);
+
+    /* force a Prism Burst: 4 rows full except the last column, vertical I above the gap */
+    await page.evaluate(() => {
+      G.b = PF.emptyBoard();
+      for (let r = PF.ROWS - 4; r < PF.ROWS; r++) for (let c = 0; c < PF.COLS - 1; c++) G.b[r][c] = { c: 2, g: false };
+      let p = PF.tryRotate(G.b, PF.spawnPiece(PF.newPiece(0, () => 1)), 1);
+      while (!PF.collide(G.b, p.m, p.x + 1, p.y)) p = { ...p, x: p.x + 1 };
+      G.cur = p; G.score = 0; G.lines = 0; G.b2b = false; G.combo = -1;
+    });
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(700);
+    const burst = await page.evaluate(() => ({ lines: G.lines, bursts: G.bursts, empty: PF.isEmpty(G.b.map((r, i) => i < 4 ? r.map(() => null) : r)), score: G.score }));
+    burst.lines === 4 && burst.bursts === 1 && burst.score >= 800 + 2000
+      ? ok(`${t} Prism Burst + perfect clear (${burst.score} pts)`) : fail(`${t} burst ${JSON.stringify(burst)}`);
+
+    await page.keyboard.press('KeyP');
+    (await page.isVisible('#ovPause')) ? ok(`${t} P pauses`) : fail(`${t} pause overlay not shown`);
+    await page.click('#bCont');
+    await page.waitForFunction(() => state === 'play');
+
+    for (let i = 0; i < 80 && (await page.evaluate(() => state)) === 'play'; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(30); }
+    await page.waitForSelector('#ovEnd.show', { timeout: 4000 }).then(() => ok(`${t} game over screen shows`), () => fail(`${t} no game over screen`));
+
+    if (vp.isMobile) (await page.isVisible('#pad')) ? ok(`${t} touch pad visible`) : fail(`${t} touch pad hidden`);
+    const cell = await page.evaluate(() => CELL);
+    cell >= 12 ? ok(`${t} board cell size ${cell}px`) : fail(`${t} cell too small ${cell}`);
+
+    await page.screenshot({ path: path.resolve(__dirname, `smoke-${vp.name}.png`) });
+    errors.length ? fail(`${t} page errors: ${errors.join(' | ')}`) : ok(`${t} no JavaScript errors`);
+    await ctx.close();
+  }
+  await browser.close();
+  console.log(process.exitCode ? '\nBROWSER SMOKE TEST FAILED' : '\nBROWSER SMOKE TEST PASSED');
+})().catch(e => { console.error(e); process.exit(1); });
