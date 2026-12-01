@@ -36,6 +36,7 @@
     '30': [[0, 0], [1, 0], [-2, 0], [1, -2], [-2, 1]], '03': [[0, 0], [-1, 0], [2, 0], [-1, 2], [2, -1]]
   };
   const MODES = [
+    ['daily', 'Daily Challenge', 'Same pieces for everyone today. Two minutes, one twist.'],
     ['marathon', 'Marathon', '30 levels across 5 worlds. Speed rises every 10 lines.'],
     ['master', 'Master', 'Expert start at level 15, deep in the Storm world.'],
     ['sprint', 'Sprint 40', 'Clear 40 lines as fast as you can.'],
@@ -60,9 +61,9 @@
   const emptyBoard = () => Array.from({ length: ROWS }, emptyRow);
 
   /* ---------- pieces and the 7-bag ---------- */
-  function newPiece(t, rng = Math.random) {
+  function newPiece(t, rng = Math.random, gemChance = GEM_CHANCE) {
     const m = SHAPES[t].map(r => r.slice());
-    if (rng() < GEM_CHANCE) {
+    if (rng() < gemChance) {
       const f = [];
       m.forEach((r, y) => r.forEach((v, x) => v && f.push([y, x])));
       const [y, x] = f[Math.floor(rng() * f.length)];
@@ -80,10 +81,10 @@
     return bag;
   }
   /* Stateful randomizer: every 7 draws contain each piece exactly once. */
-  function randomizer(rng = Math.random) {
+  function randomizer(rng = Math.random, gemChance = GEM_CHANCE) {
     let bag = [];
     return {
-      next() { if (!bag.length) bag = makeBag(rng); return newPiece(bag.pop(), rng); },
+      next() { if (!bag.length) bag = makeBag(rng); return newPiece(bag.pop(), rng, gemChance); },
       reset() { bag = []; }
     };
   }
@@ -197,9 +198,9 @@
   /* ---------- levels, worlds, speed ---------- */
   const startLevel = mode => (mode === 'master' ? 15 : 1);
   const hasWorlds = mode => mode === 'marathon' || mode === 'master';
-  function levelFor(mode, lines) {
-    if (mode === 'sprint') return startLevel(mode);
-    return Math.min(MAXLV, startLevel(mode) + Math.floor(lines / 10));
+  function levelFor(mode, lines, start = startLevel(mode)) {
+    if (mode === 'sprint') return start;
+    return Math.min(MAXLV, start + Math.floor(lines / 10));
   }
   function worldOf(level) {
     let w = 0;
@@ -220,6 +221,44 @@
     board.push(Array.from({ length: COLS }, (_, c) => (c === gap ? null : { c: STONE, g: false, s: 1 })));
     return true;
   }
+
+  /* ---------- daily challenge ---------- */
+  /* Everyone playing on the same calendar day gets the same seed, so the same pieces, gems and twist. */
+  const DAILY_EPOCH = '2026-12-01'; /* Daily #1 */
+  const TWISTS = [
+    { id: 'classic', name: 'Classic', desc: 'Pure score attack', level: 1, gem: GEM_CHANCE, rise: 0 },
+    { id: 'gems', name: 'Gem Rush', desc: 'One piece in three carries a gem', level: 1, gem: 0.35, rise: 0 },
+    { id: 'stone', name: 'Stone Day', desc: 'Stone rows rise every 10 pieces', level: 1, gem: GEM_CHANCE, rise: 10 },
+    { id: 'fast', name: 'Fast Start', desc: 'Begin at level 6', level: 6, gem: GEM_CHANCE, rise: 0 }
+  ];
+  const pad2 = n => String(n).padStart(2, '0');
+  /* Local calendar date as 'YYYY-MM-DD'. */
+  const dateKey = (d = new Date()) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const keyToUTC = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const dayNumber = key => Math.round((keyToUTC(key) - keyToUTC(DAILY_EPOCH)) / 864e5) + 1;
+  function prevKey(key) {
+    const d = new Date(keyToUTC(key) - 864e5);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  /* FNV-1a hash of the date: a stable 32-bit seed. */
+  function dailySeed(key) {
+    let h = 0x811c9dc5;
+    for (const ch of 'prismfall:' + key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function dailyRules(key) {
+    const seed = dailySeed(key);
+    const twist = TWISTS[Math.floor(seeded(seed ^ 0x9e3779b9)() * TWISTS.length)];
+    return { key, day: dayNumber(key), seed, twist };
+  }
+  /* Streak of consecutive days with at least one finished daily game. */
+  function updateStreak(streak, key) {
+    const s = streak || { last: '', n: 0 };
+    if (s.last === key) return { last: key, n: s.n };
+    return { last: key, n: s.last === prevKey(key) ? s.n + 1 : 1 };
+  }
+  /* Streak as it stands today: it breaks if yesterday was missed. */
+  const liveStreak = (streak, key) => (streak && (streak.last === key || streak.last === prevKey(key)) ? streak.n : 0);
 
   /* ---------- misc ---------- */
   const fmtTime = s => {
@@ -245,6 +284,7 @@
     fullRows, clearRows, isEmpty, countSpecial, topRow, inDanger,
     scoreClear, chargeAfterClear, perfectClearBonus, softDropPoints, hardDropPoints,
     startLevel, hasWorlds, levelFor, worldOf, lockDelay, riseEvery, gravity,
-    riseStone, fmtTime, seeded
+    riseStone, fmtTime, seeded,
+    DAILY_EPOCH, TWISTS, dateKey, dayNumber, prevKey, dailySeed, dailyRules, updateStreak, liveStreak
   };
 });

@@ -21,7 +21,7 @@ const ok = m => console.log('ok -', m);
     const t = `[${vp.name}]`;
 
     const modes = await page.$$eval('#modes .mc', b => b.length);
-    modes === 4 ? ok(`${t} menu lists 4 modes`) : fail(`${t} menu has ${modes} modes`);
+    modes === 5 ? ok(`${t} menu lists 5 modes`) : fail(`${t} menu has ${modes} modes`);
 
     await page.click('.mc[data-m="marathon"]');
     if (await page.isVisible('#ovHow')) await page.click('#bHowOk');
@@ -66,6 +66,29 @@ const ok = m => console.log('ok -', m);
     if (vp.isMobile) (await page.isVisible('#pad')) ? ok(`${t} touch pad visible`) : fail(`${t} touch pad hidden`);
     const cell = await page.evaluate(() => CELL);
     cell >= 12 ? ok(`${t} board cell size ${cell}px`) : fail(`${t} cell too small ${cell}`);
+
+    /* Daily Challenge: same pieces on two separate starts, best and streak saved */
+    await page.click('#bMenu2');
+    const card = await page.textContent('.mc.daily');
+    /Daily #\d+ · /.test(card) ? ok(`${t} daily card: ${card.replace(/\s+/g, ' ').trim().slice(0, 60)}`) : fail(`${t} daily card text ${card}`);
+    const dailyRun = async () => {
+      await page.click('.mc[data-m="daily"]');
+      await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+      return page.evaluate(() => [G.cur.t, ...G.q.map(p => p.t)].join('') + '|' + G.daily.twist.id + '|' + G.level);
+    };
+    const run1 = await dailyRun();
+    for (let i = 0; i < 80 && (await page.evaluate(() => state)) === 'play'; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(30); }
+    await page.waitForSelector('#ovEnd.show', { timeout: 4000 });
+    const endT = await page.textContent('#endT');
+    /^Daily #\d+: /.test(endT) ? ok(`${t} daily end screen "${endT}"`) : fail(`${t} daily end title ${endT}`);
+    const saved = await page.evaluate(() => ({ ...JSON.parse(localStorage.getItem('prismfall1')), today: PF.dateKey() }));
+    saved.daily.best > 0 && saved.daily.plays === 1 && saved.streak.n === 1 && saved.daily.key === saved.today
+      ? ok(`${t} daily best ${saved.daily.best} and 1-day streak saved`) : fail(`${t} saved daily ${JSON.stringify(saved.daily)} ${JSON.stringify(saved.streak)}`);
+    await page.click('#bMenu2');
+    const run2 = await dailyRun();
+    run1 === run2 ? ok(`${t} daily replay gets the same pieces and twist (${run1})`) : fail(`${t} daily differs ${run1} vs ${run2}`);
+    const mlbl = await page.textContent('#modeLbl');
+    /Daily #/.test(mlbl) ? ok(`${t} HUD shows "${mlbl}"`) : fail(`${t} HUD label ${mlbl}`);
 
     await page.screenshot({ path: path.resolve(__dirname, `smoke-${vp.name}.png`) });
     errors.length ? fail(`${t} page errors: ${errors.join(' | ')}`) : ok(`${t} no JavaScript errors`);

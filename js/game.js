@@ -2,19 +2,20 @@
    menus and input. Rules themselves (scoring, kicks, levels, stones) live in core.js and are unit-tested. */
 
 /* =================== RULE HELPERS ON THE LIVE GAME =================== */
-const pieces=PF.randomizer();
+let pieces=PF.randomizer();
 const adv=()=>!!G&&PF.hasWorlds(G.mode);
 const worldOf=PF.worldOf;
 const lockDelay=()=>PF.lockDelay(G.mode,G.level);
-const riseEvery=()=>PF.riseEvery(G.mode,G.level);
+const riseEvery=()=>G.mode==='daily'?G.daily.twist.rise:PF.riseEvery(G.mode,G.level);
 const ghostY=()=>PF.ghostY(G.b,G.cur);
 const grounded=()=>PF.grounded(G.b,G.cur);
 const collide=(m,x,y)=>PF.collide(G.b,m,x,y);
 
 /* =================== GAME STATE =================== */
-function newGame(mode){pieces.reset();const lv0=PF.startLevel(mode);
+function newGame(mode){const daily=mode==='daily'?PF.dailyRules(PF.dateKey()):null;
+ pieces=daily?PF.randomizer(PF.seeded(daily.seed),daily.twist.gem):PF.randomizer();const lv0=daily?daily.twist.level:PF.startLevel(mode);
  G={mode,b:PF.emptyBoard(),q:[],cur:null,hold:null,canHold:true,score:0,lines:0,level:lv0,startLv:lv0,combo:-1,b2b:false,
-  charge:0,prismT:0,fall:0,lockT:0,resets:0,lowest:0,clearing:null,time:0,left:PF.ULTRA_SECONDS,danger:false,bursts:0,maxCombo:0,gems:0,sinceRise:0,stones:0};
+  charge:0,prismT:0,fall:0,lockT:0,resets:0,lowest:0,clearing:null,time:0,left:PF.ULTRA_SECONDS,danger:false,bursts:0,maxCombo:0,gems:0,sinceRise:0,stones:0,daily,rng:daily?PF.seeded(daily.seed^0x5bd1e995):Math.random};
  for(let i=0;i<6;i++)G.q.push(pieces.next());spawn();hud();drawSide()}
 function spawn(p){p=p||G.q.shift();while(G.q.length<6)G.q.push(pieces.next());
  G.cur=PF.spawnPiece(p);G.fall=0;G.lockT=0;G.resets=0;G.lowest=G.cur.y;
@@ -31,7 +32,7 @@ function doHold(){if(!G.cur||G.clearing||!G.canHold)return;const cur=PF.resetPie
  const out=G.hold;G.hold=cur;sfx('hold');if(out)spawn(out);else spawn();G.canHold=false;drawSide()}
 /* obsidian: a stone row with one gap pushes the stack up. Returns true if it ended the game */
 function maybeRise(){const e=riseEvery();if(!e||G.prismT>0||G.sinceRise<e)return false;G.sinceRise=0;
- if(!PF.riseStone(G.b,Math.floor(Math.random()*COLS))){end('Crushed by stone');return true}
+ if(!PF.riseStone(G.b,Math.floor(G.rng()*COLS))){end('Crushed by stone');return true}
  sfx('drop',{rate:.55,vol:.8});if(!RM)shake(5);vib(25);riseFlash=.35;checkDanger();return false}
 function lock(){const p=G.cur;G.sinceRise++;
  const visible=PF.placePiece(G.b,p);G.cur=null;G.canHold=true;
@@ -50,7 +51,7 @@ function lock(){const p=G.cur;G.sinceRise++;
 function finishClear(){const rows=G.clearing.rows;G.clearing=null;
  PF.clearRows(G.b,rows);
  if(PF.isEmpty(G.b)){G.score+=PF.perfectClearBonus(G.level);banner('Perfect clear!');sfx('perfect')}
- const lv=PF.levelFor(G.mode,G.lines);
+ const lv=PF.levelFor(G.mode,G.lines,G.startLv);
  if(lv>G.level){const w0=worldOf(G.level);G.level=lv;const w=worldOf(lv),newW=adv()&&w!==w0;
   setTimeout(()=>{banner(newW?`World ${w+1}: ${WORLDS[w][1]}`:lv===MAXLV&&adv()?'Final level!':'Level '+lv);sfx('level');if(newW)setTimeout(()=>banner(WORLDS[w][2]),1300)},G.lines%10<4?500:0);music('game')}
  if(G.mode==='sprint'&&G.lines>=PF.SPRINT_LINES){end('Sprint complete');return}
@@ -67,7 +68,7 @@ function update(dt){if(riseFlash>0)riseFlash=Math.max(0,riseFlash-dt);if(state!=
  if(G.clearing){G.clearing.t+=dt;if(G.clearing.t>=CLEAR_T)finishClear();return}
  if(!G.cur)return;const slow=G.prismT>0?.5:1;
  if(G.mode==='sprint')G.time+=dt*slow;
- if(G.mode==='ultra'){G.left-=dt*slow;if(G.left<=0){G.left=0;end("Time's up");return}}
+ if(timed(G.mode)){G.left-=dt*slow;if(G.left<=0){G.left=0;end("Time's up");return}}
  if(G.prismT>0){G.prismT-=dt;if(G.prismT<=0){G.prismT=0;prismEnd()}}
  if(dasDir){dasT+=dt;if(dasT>DAS){arrT+=dt;while(arrT>=ARR){arrT-=ARR;if(!shift(dasDir))break}}}
  let iv=PF.gravity(G.level)*(G.prismT>0?3:1);if(held.soft)iv=Math.min(iv,.03);
@@ -79,8 +80,10 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);d
 /* =================== FLOW =================== */
 function show(id){document.querySelectorAll('.ov').forEach(o=>o.classList.toggle('show',o.id===id))}
 function banner(t){const s=$('#banner span');s.textContent=t;s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}
+function dailyCard(){const d=PF.dailyRules(PF.dateKey()),today=cfg.daily.key===d.key,st=PF.liveStreak(cfg.streak,d.key);
+ return`<button class="mc daily" data-m="daily"><span><b>Daily #${d.day} · ${d.twist.name}</b><small>${d.twist.desc}. Same pieces for everyone today, 2 minutes.</small></span><em>${today&&cfg.daily.best?cfg.daily.best.toLocaleString():'New'}${st?`<small>${st}-day streak</small>`:''}</em></button>`}
 function menu(){state=G&&state!=='over'&&G.cur?'pause':'menu';
- $('#modes').innerHTML=MODES.map(([k,n,d])=>{const b=cfg.best[k];return`<button class="mc" data-m="${k}"><span><b>${n}</b><small>${d}</small></span><em>${b?(k==='sprint'?fmtT(b):b.toLocaleString()):''}</em></button>`}).join('');
+ $('#modes').innerHTML=MODES.map(([k,n,d])=>{if(k==='daily')return dailyCard();const b=cfg.best[k];return`<button class="mc" data-m="${k}"><span><b>${n}</b><small>${d}</small></span><em>${b?(k==='sprint'?fmtT(b):b.toLocaleString()):''}</em></button>`}).join('');
  $('#bResume').hidden=state!=='pause';show('ovMenu');music('menu')}
 function start(mode){ac();sfx('click');newGame(mode);document.body.classList.remove('ptime','danger');show('');state='count';held.left=held.right=held.soft=0;dasDir=0;
  if(!cfg.seen){cfg.seen=1;persist();show('ovHow');$('#bHowOk').onclick=()=>{show('');countdown()};return}countdown()}
@@ -93,8 +96,11 @@ function end(title){state='over';G.cur=null;document.body.classList.remove('ptim
  let nb=false,big,res;
  if(G.mode==='sprint'){const done=G.lines>=PF.SPRINT_LINES;big=done?fmtT(G.time):`${G.lines}/${PF.SPRINT_LINES}`;if(done&&(!cfg.best.sprint||G.time<cfg.best.sprint)){cfg.best.sprint=G.time;nb=true}
   res=[['Time',fmtT(G.time)],['Score',G.score.toLocaleString()],['Best',cfg.best.sprint?fmtT(cfg.best.sprint):'none']]}
+ else if(G.mode==='daily'){const d=G.daily;big=G.score.toLocaleString();if(cfg.daily.key!==d.key)cfg.daily={key:d.key,best:0,plays:0};
+  cfg.daily.plays++;if(G.score>cfg.daily.best){cfg.daily.best=G.score;nb=G.score>0}cfg.streak=PF.updateStreak(cfg.streak,d.key);
+  title=`Daily #${d.day}: ${title}`;res=[['Lines',G.lines],['Today best',cfg.daily.best.toLocaleString()],['Streak',cfg.streak.n+(cfg.streak.n===1?' day':' days')]]}
  else{big=G.score.toLocaleString();if(G.score>(cfg.best[G.mode]||0)){cfg.best[G.mode]=G.score;nb=G.score>0}res=[['Lines',G.lines],['Level',G.level],['Best',cfg.best[G.mode].toLocaleString()]]}
- res.push(['Prism Bursts',G.bursts],['Max combo',Math.max(0,G.maxCombo)],adv()?['Stones',G.stones]:['Gems',G.gems]);persist();
+ res.push(['Prism Bursts',G.bursts],['Max combo',Math.max(0,G.maxCombo)],adv()||G.daily&&G.daily.twist.rise?['Stones',G.stones]:['Gems',G.gems]);persist();
  $('#endT').textContent=title;$('#endBig').textContent=big;$('#endNew').hidden=!nb;$('#endRes').innerHTML=res.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
  stopMusic();sfx(nb?'record':'over');setTimeout(()=>{show('ovEnd')},RM?0:700)}
 
@@ -123,7 +129,7 @@ $('#modes').addEventListener('click',e=>{const b=e.target.closest('.mc');if(b)st
 $('#bResume').onclick=()=>{sfx('click');resume()};$('#bHow').onclick=()=>{show('ovHow');$('#bHowOk').onclick=menu};
 $('#bCont').onclick=resume;$('#bRestart').onclick=()=>start(G.mode);$('#bQuit').onclick=()=>{state='menu';G=null;menu()};
 $('#bAgain').onclick=()=>start(G.mode);$('#bMenu2').onclick=()=>{state='menu';menu()};
-$('#bCopy').onclick=e=>{const t=`PRISMFALL ${MODES.find(m=>m[0]===G.mode)[1]}: ${$('#endBig').textContent} (${G.lines} lines, ${G.bursts} Prism Bursts)`;navigator.clipboard.writeText(t).then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy failed');setTimeout(()=>e.target.textContent='Copy result',1600)};
+$('#bCopy').onclick=e=>{const t=G.mode==='daily'?`PRISMFALL Daily #${G.daily.day} (${G.daily.twist.name}): ${$('#endBig').textContent} · ${G.lines} lines · ${G.bursts} Prism Bursts · ${cfg.streak.n}-day streak`:`PRISMFALL ${MODES.find(m=>m[0]===G.mode)[1]}: ${$('#endBig').textContent} (${G.lines} lines, ${G.bursts} Prism Bursts)`;navigator.clipboard.writeText(t).then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy failed');setTimeout(()=>e.target.textContent='Copy result',1600)};
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
 /* =================== BOOT =================== */

@@ -42,12 +42,12 @@ function drawSide(){if(!G)return;const hw=hc.canvas.width/dpr,hh=hc.canvas.heigh
  G.q.slice(0,NEXTN).forEach((p,i)=>{nc.globalAlpha=i?.8:1;hor?drawMini(nc,p,sl*i+sl/2,nh/2):drawMini(nc,p,nw/2,sl*i+sl/2)});nc.globalAlpha=1}
 function hud(){if(!G)return;$('#sScore').textContent=G.score.toLocaleString();$('#sLevel').textContent=G.level;
  if(G.mode==='sprint'){$('#lLines').textContent='Left';$('#sLines').textContent=Math.max(0,40-G.lines);$('#lBest').textContent='Time'}
- else if(G.mode==='ultra'){$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Time'}
+ else if(timed(G.mode)){$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Time'}
  else{$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Best';$('#sBest').textContent=Math.max(cfg.best[G.mode]||0,G.score).toLocaleString()}
  const pr=$('#prism');pr.style.setProperty('--p',(G.prismT>0?G.prismT/PRISM_T*100:G.charge)+'%');pr.classList.toggle('ready',G.charge>=100&&!G.prismT);pr.classList.toggle('live',G.prismT>0);
  $('#prismLbl').textContent=G.prismT>0?Math.ceil(G.prismT)+'s':G.charge>=100?'Ready!':Math.floor(G.charge)+'%';
- $('#modeLbl').textContent=MODES.find(m=>m[0]===G.mode)[1]+(adv()?' · '+WORLDS[worldOf(G.level)][1]:'')}
-function clockHud(){if(!G)return;if(G.mode==='sprint')$('#sBest').textContent=fmtT(G.time);if(G.mode==='ultra')$('#sBest').textContent=fmtT(G.left).replace(/\.\d+$/,'')}
+ $('#modeLbl').textContent=(G.mode==='daily'?`Daily #${G.daily.day} · ${G.daily.twist.name}`:MODES.find(m=>m[0]===G.mode)[1])+(adv()?' · '+WORLDS[worldOf(G.level)][1]:'')}
+function clockHud(){if(!G)return;if(G.mode==='sprint')$('#sBest').textContent=fmtT(G.time);if(timed(G.mode))$('#sBest').textContent=fmtT(G.left).replace(/\.\d+$/,'')}
 
 /* =================== FX =================== */
 const fxc=$('#fx').getContext('2d'),bgc=$('#bg').getContext('2d');let W=0,H=0,parts=[],streaks=[],beams=[],stars=[],prisms=[];

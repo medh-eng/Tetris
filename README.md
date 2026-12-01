@@ -15,7 +15,8 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | **Living sky** | Aurora waves and floating prisms. The colour shifts every level and turns rainbow during Prism Time. The well glows red when your stack is too high |
 | **Built-in music** | A generated synthwave track that speeds up as levels rise. Replace it with your own files (see `audio/README.md`) |
 | **5 worlds, 30 levels** | Marathon runs through Aurora (1–9), **Obsidian** (10–14, stone rows with one gap rise from the floor every 12 pieces), **Storm** (15–19, stones every 10, shorter lock time), **Eclipse** (20–24, every 8) and **Supernova** (25–30, every 7, shortest lock time). A bar under the well counts down to the next stone row and turns red just before it rises. Clearing stone pays a bonus, and no stones rise during Prism Time |
-| **4 modes** | **Marathon** (30 levels, 5 worlds), **Master** (starts at level 15 for experts), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
+| **Daily Challenge** | A new 2-minute game every day. Everyone gets the same pieces and gems, plus one twist picked for the day: **Gem Rush** (1 in 3 pieces has a gem), **Stone Day** (stone rows every 10 pieces), **Fast Start** (begin at level 6) or **Classic**. Keeps your best for today and a day streak. *Copy result* gives a shareable line like `PRISMFALL Daily #12 (Stone Day): 18,450 · 32 lines · 1 Prism Bursts · 5-day streak` |
+| **5 modes** | **Daily Challenge**, **Marathon** (30 levels, 5 worlds), **Master** (starts at level 15 for experts), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
 | **Modern controls** | Hold, 5-piece preview, wall kicks, lock delay, combos, perfect-clear bonus |
 
 ## Controls
@@ -52,8 +53,8 @@ Change a rule (points, speeds, world settings) in `js/core.js`, then run the tes
 
 You need [Node.js](https://nodejs.org) 18 or newer.
 
-- `npm test` runs 50 rule tests in about a second: bag fairness, rotation and wall kicks, collision, line clears, every scoring bonus, Prism charge, level and world changes, stone rows, plus 2,000 simulated drops
-- `npm run test:browser` opens the real game in a headless browser (desktop and phone sizes), plays it, forces a Prism Burst, pauses and plays to game over, and fails on any JavaScript error. First run `npm i -D playwright && npx playwright install chromium`
+- `npm test` runs 60 rule tests in about a second: bag fairness, rotation and wall kicks, collision, line clears, every scoring bonus, Prism charge, level and world changes, stone rows, Daily Challenge seeds, twists and streaks, plus 2,000 simulated drops
+- `npm run test:browser` opens the real game in a headless browser (desktop and phone sizes), plays it, forces a Prism Burst, pauses, plays to game over, then plays the Daily twice to check the pieces match and the streak saves, and fails on any JavaScript error. First run `npm i -D playwright && npx playwright install chromium`
 
 GitHub runs both automatically on every push (see the Actions tab).
 
@@ -66,6 +67,6 @@ GitHub runs both automatically on every push (see the Actions tab).
 1. ~~Your own music and sound effects~~ done: 3 music tracks and 8 sound effects added, trimmed and balanced. Still using built-in sounds: move, rotate, lock, hold, combo, perfect clear, countdown, go, new record
 2. ~~Advanced levels~~ done: 5 worlds up to level 30, stone rows, Master mode
 3. ~~Fast thumb controls~~ done: ◀ ▶ at the edges, big Rotate in the centre
-4. Daily challenge seed and online leaderboard
+4. ~~Daily challenge~~ done: same seed for everyone each day, 4 rotating twists, daily best and streak, shareable result. Still to do: **online leaderboard** (needs a small server or a service such as Firebase; the daily seed is ready for it)
 5. Unlockable gem skins (festival colours, neon, marble)
 6. Android build with Capacitor under Medhaneeka Games

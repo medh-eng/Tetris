@@ -369,8 +369,8 @@ test('seeded RNG is repeatable and in [0, 1)', () => {
   for (let i = 0; i < 100; i++) { const x = a(); assert.equal(x, b()); assert.ok(x >= 0 && x < 1); }
 });
 
-test('mode table matches the four modes', () => {
-  assert.deepEqual(PF.MODES.map(m => m[0]), ['marathon', 'master', 'sprint', 'ultra']);
+test('mode table lists the five modes', () => {
+  assert.deepEqual(PF.MODES.map(m => m[0]), ['daily', 'marathon', 'master', 'sprint', 'ultra']);
 });
 
 /* ---------------- simulated games ---------------- */
@@ -406,4 +406,75 @@ test('simulation: a scripted Tetris well clears a Prism Burst with an I piece', 
   assert.equal(sc.msg, 'Prism Burst!');
   PF.clearRows(b, rows);
   assert.ok(PF.isEmpty(b));
+});
+
+/* ---------------- daily challenge ---------------- */
+test('daily: same date gives the same seed, twist and pieces', () => {
+  const a = PF.dailyRules('2026-12-15'), b = PF.dailyRules('2026-12-15');
+  assert.deepEqual(a, b);
+  const draw = r => { const g = PF.randomizer(PF.seeded(r.seed), r.twist.gem); return Array.from({ length: 50 }, () => g.next()); };
+  assert.deepEqual(draw(a), draw(b));
+});
+
+test('daily: different dates give different piece orders', () => {
+  const order = k => { const g = PF.randomizer(PF.seeded(PF.dailySeed(k))); return Array.from({ length: 14 }, () => g.next().t).join(''); };
+  const seen = new Set();
+  let k = '2026-12-01';
+  for (let i = 0; i < 60; i++) { const d = new Date(Date.UTC(2026, 11, 1 + i)); k = d.toISOString().slice(0, 10); seen.add(order(k)); }
+  assert.equal(seen.size, 60);
+});
+
+test('daily: day numbers start at #1 on launch day and cross months and years', () => {
+  assert.equal(PF.dayNumber(PF.DAILY_EPOCH), 1);
+  assert.equal(PF.dayNumber('2026-12-31'), 31);
+  assert.equal(PF.dayNumber('2027-01-01'), 32);
+  assert.equal(PF.dayNumber('2027-03-01'), 91);
+});
+
+test('daily: dateKey uses the local calendar date', () => {
+  assert.equal(PF.dateKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+  assert.equal(PF.dateKey(new Date(2026, 11, 31, 0, 1)), '2026-12-31');
+});
+
+test('daily: prevKey across month, year and leap day', () => {
+  assert.equal(PF.prevKey('2026-12-01'), '2026-11-30');
+  assert.equal(PF.prevKey('2027-01-01'), '2026-12-31');
+  assert.equal(PF.prevKey('2028-03-01'), '2028-02-29');
+});
+
+test('daily: every twist shows up over a year', () => {
+  const count = {};
+  for (let i = 0; i < 365; i++) {
+    const k = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+    const id = PF.dailyRules(k).twist.id; count[id] = (count[id] || 0) + 1;
+  }
+  for (const t of PF.TWISTS) assert.ok(count[t.id] > 40, `${t.id}: ${count[t.id]}`);
+});
+
+test('daily: Gem Rush raises the gem rate', () => {
+  const rate = chance => { const g = PF.randomizer(PF.seeded(5), chance); let n = 0; for (let i = 0; i < 3000; i++) if (g.next().m.flat().includes(2)) n++; return n / 3000; };
+  assert.ok(rate(0.35) > 0.3 && rate(0.12) < 0.16);
+});
+
+test('daily: Fast Start levels up from its own start level', () => {
+  assert.equal(PF.levelFor('daily', 0, 6), 6);
+  assert.equal(PF.levelFor('daily', 25, 6), 8);
+  assert.equal(PF.levelFor('daily', 25), 3);
+});
+
+test('streak: grows on consecutive days, holds on the same day, resets after a gap', () => {
+  let s = PF.updateStreak(undefined, '2026-12-01');
+  assert.deepEqual(s, { last: '2026-12-01', n: 1 });
+  s = PF.updateStreak(s, '2026-12-01'); assert.equal(s.n, 1);
+  s = PF.updateStreak(s, '2026-12-02'); assert.equal(s.n, 2);
+  s = PF.updateStreak(s, '2026-12-03'); assert.equal(s.n, 3);
+  s = PF.updateStreak(s, '2026-12-05'); assert.equal(s.n, 1);
+});
+
+test('streak shown in the menu breaks once a day is missed', () => {
+  const s = { last: '2026-12-03', n: 4 };
+  assert.equal(PF.liveStreak(s, '2026-12-03'), 4);
+  assert.equal(PF.liveStreak(s, '2026-12-04'), 4);
+  assert.equal(PF.liveStreak(s, '2026-12-05'), 0);
+  assert.equal(PF.liveStreak(undefined, '2026-12-05'), 0);
 });

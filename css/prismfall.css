@@ -71,7 +71,10 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
 .mc{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;padding:13px 15px;margin-bottom:8px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer}
 .mc:hover{background:rgba(69,230,255,.12);border-color:rgba(69,230,255,.6)}
 .mc b{display:block;font-size:19px}.mc small{display:block;color:var(--mute);font-size:14px}
-.mc em{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:15px}
+.mc em{font-style:normal;font-weight:700;color:var(--c);white-space:nowrap;font-size:15px;text-align:right}
+.mc em small{color:#ff9ad5;font-size:13px;font-weight:600}
+.mc.daily{border-color:rgba(255,216,74,.55);background:linear-gradient(135deg,rgba(255,216,74,.14),rgba(255,79,184,.12))}
+.mc.daily:hover{border-color:var(--c)}
 .btn{min-height:48px;padding:0 18px;border-radius:15px;border:0;font-weight:700;font-size:17px;cursor:pointer;background:linear-gradient(135deg,#45e6ff,#b46bff 55%,#ff4fb8);color:#0b0a2a;box-shadow:0 8px 24px rgba(180,107,255,.35)}
 .btn.ghost{background:rgba(255,255,255,.07);color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.row .btn{flex:1 1 130px}
