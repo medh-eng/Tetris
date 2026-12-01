@@ -14,24 +14,25 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | **Prism Time** | Clears charge the Prism crystal. When it's full, trigger 8 seconds where everything slows (pieces, clock and music) and points double |
 | **Living sky** | Aurora waves and floating prisms. The colour shifts every level and turns rainbow during Prism Time. The well glows red when your stack is too high |
 | **Built-in music** | A generated synthwave track that speeds up as levels rise. Replace it with your own files (see `audio/README.md`) |
-| **3 modes** | **Marathon** (endless, speeds up every 10 lines), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
+| **5 worlds, 30 levels** | Marathon runs through Aurora (1–9), **Obsidian** (10–14, stone rows with one gap rise from the floor every 12 pieces), **Storm** (15–19, stones every 10, shorter lock time), **Eclipse** (20–24, every 8) and **Supernova** (25–30, every 7, shortest lock time). A bar under the well counts down to the next stone row and turns red just before it rises. Clearing stone pays a bonus, and no stones rise during Prism Time |
+| **4 modes** | **Marathon** (30 levels, 5 worlds), **Master** (starts at level 15 for experts), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
 | **Modern controls** | Hold, 5-piece preview, wall kicks, lock delay, combos, perfect-clear bonus |
 
 ## Controls
 
 | Action | Keyboard | Phone |
 |---|---|---|
-| Move | ← → | ◀ ▶ buttons, or drag on the well |
-| Rotate | ↑ or X (Z = other way) | Rotate button, or tap the well |
-| Soft drop | ↓ | ▼ button, or drag down |
-| Hard drop | Space | Drop button, or flick down |
-| Hold | C or Shift | Hold button, or flick up |
+| Move | ← → | ◀ ▶ buttons at the far left and far right edges, or drag on the well |
+| Rotate | ↑ or X (Z = other way) | Big centre button, or tap the well |
+| Soft drop | ↓ | ▼ button (left of Rotate), or drag down |
+| Hard drop | Space | Drop button (right of Rotate), or flick down |
+| Hold | C or Shift | Tap the Hold box, or flick up |
 | Prism Time | E | Tap the Prism crystal |
 | Pause | P or Esc | Pause button |
 
 ## Scoring
 
-Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Combo +50 × combo × level. Gem +250 each × level. Perfect clear +2000 × level. Prism Time doubles everything. Drops score 1 point per row (soft) or 2 per row (hard).
+Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Stone block cleared +30 × level. Combo +50 × combo × level. Gem +250 each × level. Perfect clear +2000 × level. Prism Time doubles everything. Drops score 1 point per row (soft) or 2 per row (hard).
 
 ## Name note
 
@@ -39,7 +40,9 @@ Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Combo +
 
 ## Roadmap
 
-1. Your own music and sound effects from `audio/` (shopping list in `audio/README.md`)
-2. Daily challenge seed and online leaderboard
-3. Unlockable gem skins (festival colours, neon, marble)
-4. Android build with Capacitor under Medhaneeka Games
+1. ~~Your own music and sound effects~~ done: 3 music tracks and 8 sound effects added, trimmed and balanced. Still using built-in sounds: move, rotate, lock, hold, combo, perfect clear, countdown, go, new record
+2. ~~Advanced levels~~ done: 5 worlds up to level 30, stone rows, Master mode
+3. ~~Fast thumb controls~~ done: ◀ ▶ at the edges, big Rotate in the centre
+4. Daily challenge seed and online leaderboard
+5. Unlockable gem skins (festival colours, neon, marble)
+6. Android build with Capacitor under Medhaneeka Games

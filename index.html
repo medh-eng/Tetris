@@ -15,6 +15,7 @@
    LAYOUT: hold + Prism charge | well | next queue; touch pad under the well on phones */
 :root{color-scheme:dark;--bg:#0a0820;--ink:#f2f0ff;--mute:#a6a2d4;--glass:rgba(20,18,56,.62);--line:rgba(170,160,255,.22);--a:#45e6ff;--b:#ff4fb8;--c:#ffd84a}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit}
@@ -60,11 +61,15 @@ body.danger .well{animation:danger .7s ease-in-out infinite alternate}
 .prism.live .pf{background:linear-gradient(0deg,#ff4fb8,#ffd84a,#3cf08c,#45e6ff);opacity:.8}
 .keys{font-size:13px;color:var(--mute);line-height:1.5;text-align:left;padding:8px 10px}
 .keys b{color:var(--ink);font-weight:600}
-.pad{display:none;width:min(100%,520px);grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.pad{display:none;width:min(100%,640px);grid-template-columns:1.3fr 1fr 1.4fr 1fr 1.3fr;gap:7px;align-items:center}
 body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
-.pb{height:58px;border-radius:16px;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center;cursor:pointer;touch-action:none;backdrop-filter:blur(6px)}
+.pb{height:60px;border-radius:16px;border:1px solid var(--line);background:var(--glass);display:grid;place-items:center;cursor:pointer;touch-action:none;backdrop-filter:blur(6px)}
 .pb svg{width:26px;height:26px}
-.pb:active,.pb.dn{background:rgba(69,230,255,.25);border-color:var(--a)}
+.pb.side{height:66px}.pb.side svg{width:34px;height:34px}
+.pb.rot{height:70px;border-radius:22px;border:0;background:linear-gradient(135deg,rgba(69,230,255,.55),rgba(180,107,255,.55) 55%,rgba(255,79,184,.55));box-shadow:0 0 22px rgba(180,107,255,.4)}.pb.rot svg{width:36px;height:36px}
+.pb:active,.pb.dn{background:rgba(69,230,255,.25);border-color:var(--a)}.pb.rot.dn{filter:brightness(1.4)}
+.c-hold{cursor:pointer}body.touch .c-hold small::after{content:" · tap"}
+
 .ov{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:16px;background:rgba(6,5,22,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .ov.show{display:grid}
 .panel{width:min(440px,100%);max-height:calc(100svh - 32px);overflow:auto;background:linear-gradient(160deg,#1c1856,#0b0a2a);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:rise .3s ease-out}
@@ -113,7 +118,7 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
     <div class="st"><small id="lBest">Best</small><b id="sBest">0</b></div>
   </div>
   <main class="play" id="play">
-    <div class="card c-hold"><small>Hold</small><canvas id="hold"></canvas></div>
+    <div class="card c-hold" id="holdCard" role="button" aria-label="Hold piece"><small>Hold</small><canvas id="hold"></canvas></div>
       <button class="prism" id="prism" aria-label="Activate Prism Time"><span class="pf"></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.5L21 19H3z" fill="rgba(255,255,255,.15)"/><path d="M12 2.5L9 19M12 2.5l3 16.5"/></svg>
         <span class="pt"><b>Prism</b><small id="prismLbl">0%</small></span></button>
@@ -122,12 +127,11 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
     <div class="card c-next"><small>Next</small><canvas id="next"></canvas></div>
   </main>
   <div class="pad" id="pad">
-    <button class="pb" data-a="hold" aria-label="Hold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6v6H9z" fill="currentColor"/></svg></button>
-    <button class="pb" data-a="left" aria-label="Move left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <button class="pb" data-a="right" aria-label="Move right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
-    <button class="pb" data-a="rot" aria-label="Rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v5h-5"/><path d="M19 14a7.5 7.5 0 1 1-1.8-7.6L20 10"/></svg></button>
+    <button class="pb side" data-a="left" aria-label="Move left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button class="pb" data-a="soft" aria-label="Soft drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg></button>
+    <button class="pb rot" data-a="rot" aria-label="Rotate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v5h-5"/><path d="M19 14a7.5 7.5 0 1 1-1.8-7.6L20 10"/></svg></button>
     <button class="pb" data-a="drop" aria-label="Hard drop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5l6 6 6-6M6 11l6 6 6-6M5 21h14"/></svg></button>
+    <button class="pb side" data-a="right" aria-label="Move right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
 <canvas id="fx"></canvas>
@@ -151,7 +155,8 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
     <li>Sparkling <b>gem cells</b> pay a bonus and charge Prism faster.</li>
     <li>Clears charge the <b>Prism</b> crystal. When it's full, tap it (or press E) for 8 seconds of <b>Prism Time</b>: everything slows down, the clock too, and points double.</li>
     <li><b>Hold</b> stores a piece for later. The ghost outline shows where it will land.</li>
-    <li>Phone: use the pad, or tap the well to rotate, drag to move, flick down to drop and flick up to hold.</li>
+    <li><b>Worlds</b> (Marathon and Master): Aurora 1–9, then from level 10 <b>Obsidian</b> stone rows rise from the floor. Watch the bar under the well: it turns red just before a stone row rises. Storm (15), Eclipse (20) and Supernova (25–30) raise stones faster and give you less time before a piece locks. Clearing stone pays a bonus. No stones rise during Prism Time.</li>
+    <li>Phone: ◀ and ▶ sit at the edges, Rotate is the big centre button, with Soft drop and Hard drop beside it. Tap the Hold box to hold. You can also tap the well to rotate, drag to move, flick down to drop and flick up to hold.</li>
   </ul>
   <div class="row"><button class="btn" id="bHowOk">Got it</button></div>
 </div></div>
@@ -176,16 +181,20 @@ const $=s=>document.querySelector(s);
 const COLS=10,ROWS=22,HID=2;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* gem colours: I O T S Z J L */
-const GEM=['#45e6ff','#ffd84a','#b46bff','#3cf08c','#ff3b5c','#3d6bff','#ff8a1f'];
+const GEM=['#45e6ff','#ffd84a','#b46bff','#3cf08c','#ff3b5c','#3d6bff','#ff8a1f','#6e7391'];/* index 7 = obsidian stone */
 const SHAPES=[[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],[[1,1],[1,1]],[[0,1,0],[1,1,1],[0,0,0]],[[0,1,1],[1,1,0],[0,0,0]],[[1,1,0],[0,1,1],[0,0,0]],[[1,0,0],[1,1,1],[0,0,0]],[[0,0,1],[1,1,1],[0,0,0]]];
 const KJ={'01':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],'10':[[0,0],[1,0],[1,-1],[0,2],[1,2]],'12':[[0,0],[1,0],[1,-1],[0,2],[1,2]],'21':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
  '23':[[0,0],[1,0],[1,1],[0,-2],[1,-2]],'32':[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],'30':[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],'03':[[0,0],[1,0],[1,1],[0,-2],[1,-2]]};
 const KI={'01':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'10':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'12':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]],'21':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],
  '23':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'32':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'30':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],'03':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]]};
-const MODES=[['marathon','Marathon','Endless. Speed rises every 10 lines.'],['sprint','Sprint 40','Clear 40 lines as fast as you can.'],['ultra','Ultra 2:00','Two minutes. Score as much as you can.']];
+const MODES=[['marathon','Marathon','30 levels across 5 worlds. Speed rises every 10 lines.'],['master','Master','Expert start at level 15, deep in the Storm world.'],['sprint','Sprint 40','Clear 40 lines as fast as you can.'],['ultra','Ultra 2:00','Two minutes. Score as much as you can.']];
+/* worlds for Marathon and Master: [first level, name, what changes, lock delay, stone row every N pieces (0 = none)] */
+const WORLDS=[[1,'Aurora','Learn the well',.5,0],[10,'Obsidian','Stone rows rise from the floor',.5,12],[15,'Storm','Stones rise faster, pieces lock quicker',.42,10],
+ [20,'Eclipse','Faster stones, shorter lock',.36,8],[25,'Supernova','The final trial',.3,7]];
+const MAXLV=30;
 const DAS=.15,ARR=.04,LOCK=.5,CLEAR_T=.34,PRISM_T=8;
 
-let cfg={music:1,sfx:1,best:{marathon:0,ultra:0,sprint:0},seen:0};
+let cfg={music:1,sfx:1,best:{marathon:0,master:0,ultra:0,sprint:0},seen:0};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('prismfall1')||'{}'))}catch(e){}
 const persist=()=>{try{localStorage.setItem('prismfall1',JSON.stringify(cfg))}catch(e){}};
 
@@ -294,8 +303,12 @@ function fromBag(){if(!bag.length){bag=[0,1,2,3,4,5,6];for(let i=6;i>0;i--){cons
 const rotCW=m=>m[0].map((_,c)=>m.map(r=>r[c]).reverse());
 const rotCCW=m=>m[0].map((_,c)=>m.map(r=>r[r.length-1-c]));
 function collide(m,x,y){for(let r=0;r<m.length;r++)for(let c=0;c<m.length;c++)if(m[r][c]){const bx=x+c,by=y+r;if(bx<0||bx>=COLS||by>=ROWS)return true;if(by>=0&&G.b[by][bx])return true}return false}
-function newGame(mode){bag=[];G={mode,b:[...Array(ROWS)].map(()=>Array(COLS).fill(null)),q:[],cur:null,hold:null,canHold:true,score:0,lines:0,level:1,combo:-1,b2b:false,
- charge:0,prismT:0,fall:0,lockT:0,resets:0,lowest:0,clearing:null,time:0,left:120,danger:false,bursts:0,maxCombo:0,gems:0};
+const adv=()=>G&&(G.mode==='marathon'||G.mode==='master');
+const worldOf=l=>{let w=0;WORLDS.forEach((x,i)=>{if(l>=x[0])w=i});return w};
+const lockDelay=()=>adv()?WORLDS[worldOf(G.level)][3]:.5;
+const riseEvery=()=>adv()?WORLDS[worldOf(G.level)][4]:0;
+function newGame(mode){bag=[];const lv0=mode==='master'?15:1;G={mode,b:[...Array(ROWS)].map(()=>Array(COLS).fill(null)),q:[],cur:null,hold:null,canHold:true,score:0,lines:0,level:lv0,startLv:lv0,combo:-1,b2b:false,
+ charge:0,prismT:0,fall:0,lockT:0,resets:0,lowest:0,clearing:null,time:0,left:120,danger:false,bursts:0,maxCombo:0,gems:0,sinceRise:0,stones:0};
  for(let i=0;i<6;i++)G.q.push(fromBag());spawn();hud();drawSide()}
 function spawn(p){p=p||G.q.shift();while(G.q.length<6)G.q.push(fromBag());
  const n=p.m.length;G.cur={t:p.t,m:p.m.map(r=>r.slice()),x:Math.floor((COLS-n)/2),y:1,rot:0};G.fall=0;G.lockT=0;G.resets=0;G.lowest=1;
@@ -314,16 +327,22 @@ function hardDrop(){if(!G.cur||G.clearing)return;const y0=G.cur.y,y=ghostY(),d=y
 function doHold(){if(!G.cur||G.clearing||!G.canHold)return;const cur={t:G.cur.t,m:SHAPES[G.cur.t].map((r,y)=>r.map((v,x)=>v))};
  const gemCell=G.cur.m.flat().includes(2);if(gemCell){const f=[];cur.m.forEach((r,y)=>r.forEach((v,x)=>v&&f.push([y,x])));const[y,x]=f[0];cur.m[y][x]=2}
  const out=G.hold;G.hold=cur;G.canHold=false;sfx('hold');if(out)spawn(out);else spawn();G.canHold=false;drawSide()}
-function lock(){const p=G.cur;let hidden=true;
+/* obsidian: a stone row with one gap pushes the stack up. Returns true if it ended the game */
+function maybeRise(){const e=riseEvery();if(!e||G.prismT>0||G.sinceRise<e)return false;G.sinceRise=0;
+ if(G.b[0].some(Boolean)||G.b[1].some(Boolean)){end('Crushed by stone');return true}
+ const gap=Math.floor(Math.random()*COLS);G.b.shift();G.b.push([...Array(COLS)].map((_,c)=>c===gap?null:{c:7,g:false,s:1}));
+ sfx('drop',{rate:.55,vol:.8});if(!RM)shake(5);vib(25);riseFlash=.35;checkDanger();return false}
+function lock(){const p=G.cur;let hidden=true;G.sinceRise++;
  p.m.forEach((row,r)=>row.forEach((v,c)=>{if(!v)return;const by=p.y+r;if(by>=HID)hidden=false;if(by>=0)G.b[by][p.x+c]={c:p.t,g:v===2}}));
  G.cur=null;G.canHold=true;
  if(hidden){end('Topped out');return}
  const rows=[];for(let r=0;r<ROWS;r++)if(G.b[r].every(Boolean))rows.push(r);
- if(!rows.length){G.combo=-1;sfx('lock');checkDanger();spawn();return}
+ if(!rows.length){G.combo=-1;sfx('lock');checkDanger();if(maybeRise())return;spawn();return}
  const n=rows.length,quad=n===4;let pts=[0,100,300,500,800][n]*G.level,msg=['','','Double','Triple','Prism Burst!'][n];
  if(quad){G.bursts++;if(G.b2b){pts*=1.5;msg='Back-to-back Burst!'}}G.b2b=quad?true:false;
  G.combo++;G.maxCombo=Math.max(G.maxCombo,G.combo);if(G.combo>0){pts+=50*G.combo*G.level;if(G.combo>=2&&!quad)msg='Combo '+G.combo}
- let gems=0;rows.forEach(r=>G.b[r].forEach(c=>c.g&&gems++));if(gems){pts+=250*gems*G.level;G.gems+=gems}
+ let gems=0,stones=0;rows.forEach(r=>G.b[r].forEach(c=>{c.g&&gems++;c.s&&stones++}));if(gems){pts+=250*gems*G.level;G.gems+=gems}
+ if(stones){pts+=30*stones*G.level;G.stones+=stones;if(!msg||n===1)msg='Stone smashed!'}
  if(G.prismT>0)pts*=2;
  G.score+=Math.round(pts);G.lines+=n;
  if(G.prismT<=0)G.charge=Math.min(100,G.charge+[0,8,18,30,50][n]+gems*15+Math.max(0,G.combo)*3);
@@ -333,9 +352,10 @@ function lock(){const p=G.cur;let hidden=true;
 function finishClear(){const rows=G.clearing.rows;G.clearing=null;
  for(const r of rows){G.b.splice(r,1);G.b.unshift(Array(COLS).fill(null))}
  if(G.b.every(r=>r.every(c=>!c))){G.score+=2000*G.level;banner('Perfect clear!');sfx('perfect')}
- if(G.mode!=='sprint'){const lv=Math.min(20,1+Math.floor(G.lines/10));if(lv>G.level){G.level=lv;setTimeout(()=>{banner('Level '+lv);sfx('level')},G.lines%10<4?500:0);music('game')}}
+ if(G.mode!=='sprint'){const lv=Math.min(MAXLV,G.startLv+Math.floor(G.lines/10));if(lv>G.level){const w0=worldOf(G.level);G.level=lv;const w=worldOf(lv),newW=adv()&&w!==w0;
+  setTimeout(()=>{banner(newW?`World ${w+1}: ${WORLDS[w][1]}`:lv===MAXLV&&adv()?'Final level!':'Level '+lv);sfx('level');if(newW)setTimeout(()=>banner(WORLDS[w][2]),1300)},G.lines%10<4?500:0);music('game')}}
  if(G.mode==='sprint'&&G.lines>=40){end('Sprint complete');return}
- checkDanger();hud();spawn()}
+ checkDanger();hud();if(maybeRise())return;spawn()}
 function checkDanger(){let top=ROWS;for(let r=0;r<ROWS;r++)if(G.b[r].some(Boolean)){top=r;break}const d=top<HID+5;if(d!==G.danger){G.danger=d;document.body.classList.toggle('danger',d);music('game')}}
 function prismGo(){if(state!=='play'||!G||G.charge<100||G.prismT>0)return;G.prismT=PRISM_T;G.charge=0;document.body.classList.add('ptime');banner('Prism Time ×2');sfx('prism');
  if(AU.c){AU.lp.frequency.setTargetAtTime(1100,AU.c.currentTime,.15);if(MUS.src)MUS.src.s.playbackRate.setTargetAtTime(.85,AU.c.currentTime,.2)}hud()}
@@ -344,7 +364,8 @@ const speed=l=>Math.pow(.8-(l-1)*.007,l-1);
 
 /* =================== LOOP =================== */
 const held={left:0,right:0,soft:0};let dasDir=0,dasT=0,arrT=0;
-function update(dt){if(state!=='play'||!G)return;
+let riseFlash=0;
+function update(dt){if(riseFlash>0)riseFlash=Math.max(0,riseFlash-dt);if(state!=='play'||!G)return;
  if(G.clearing){G.clearing.t+=dt;if(G.clearing.t>=CLEAR_T)finishClear();return}
  if(!G.cur)return;const slow=G.prismT>0?.5:1;
  if(G.mode==='sprint')G.time+=dt*slow;
@@ -353,7 +374,7 @@ function update(dt){if(state!=='play'||!G)return;
  if(dasDir){dasT+=dt;if(dasT>DAS){arrT+=dt;while(arrT>=ARR){arrT-=ARR;if(!shift(dasDir))break}}}
  let iv=speed(G.level)*(G.prismT>0?3:1);if(held.soft)iv=Math.min(iv,.03);
  G.fall+=dt;while(G.fall>=iv){G.fall-=iv;if(softStep()){if(held.soft)G.score+=1}else{G.fall=0;break}}
- if(grounded()){G.lockT+=dt;if(G.lockT>=LOCK)lock()}else G.lockT=0}
+ if(grounded()){G.lockT+=dt;if(G.lockT>=lockDelay())lock()}else G.lockT=0}
 function drawBoard(now){const w=COLS*CELL,h=(ROWS-HID)*CELL;bc.setTransform(dpr,0,0,dpr,0,0);bc.clearRect(0,0,w,h);
  const g=bc.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(10,9,34,.92)');g.addColorStop(1,'rgba(22,16,60,.92)');bc.fillStyle=g;bc.fillRect(0,0,w,h);
  bc.strokeStyle='rgba(180,170,255,.07)';bc.lineWidth=1;bc.beginPath();for(let x=1;x<COLS;x++){bc.moveTo(x*CELL+.5,0);bc.lineTo(x*CELL+.5,h)}for(let y=1;y<ROWS-HID;y++){bc.moveTo(0,y*CELL+.5);bc.lineTo(w,y*CELL+.5)}bc.stroke();
@@ -361,12 +382,15 @@ function drawBoard(now){const w=COLS*CELL,h=(ROWS-HID)*CELL;bc.setTransform(dpr,
  for(let r=HID;r<ROWS;r++)for(let c=0;c<COLS;c++){const k=G.b[r][c];if(k)bc.drawImage(k.g?SPRG[k.c]:SPR[k.c],c*CELL,(r-HID)*CELL,CELL,CELL)}
  if(G.clearing){const k=G.clearing.t/CLEAR_T;for(const r of G.clearing.rows){const y=(r-HID)*CELL;bc.fillStyle=`rgba(255,255,255,${.85*(1-k)})`;bc.fillRect(0,y,w,CELL);
   bc.fillStyle=`rgba(255,255,255,${.6*(1-k)})`;bc.fillRect(0,y+CELL/2-CELL*k*.5,w,CELL*k)}}
+ const re=riseEvery();if(re&&state!=='over'){const k=Math.min(1,G.sinceRise/re),warn=re-G.sinceRise<=2;bc.fillStyle='rgba(255,255,255,.08)';bc.fillRect(0,h-4,w,4);
+  bc.fillStyle=warn?`rgba(255,80,100,${.6+.4*Math.sin(now/90)})`:'rgba(190,195,230,.6)';bc.fillRect(0,h-4,w*k,4)}
+ if(riseFlash>0){bc.fillStyle=`rgba(200,205,255,${riseFlash*.6})`;bc.fillRect(0,h-CELL,w,CELL)}
  const p=G.cur;if(p){const gy=ghostY(),col=GEM[p.t];
   p.m.forEach((row,r)=>row.forEach((v,c)=>{if(!v||gy+r<HID)return;const x=(p.x+c)*CELL,y=(gy+r-HID)*CELL;bc.fillStyle=col+'22';bc.strokeStyle=col+'aa';bc.lineWidth=2;bc.beginPath();bc.roundRect(x+3,y+3,CELL-6,CELL-6,CELL*.14);bc.fill();bc.stroke()}));
   const glow=!RM;if(glow){bc.shadowColor=col;bc.shadowBlur=CELL*.6}
   p.m.forEach((row,r)=>row.forEach((v,c)=>{if(v&&p.y+r>=HID)bc.drawImage(v===2?SPRG[p.t]:SPR[p.t],(p.x+c)*CELL,(p.y+r-HID)*CELL,CELL,CELL)}));
   bc.shadowBlur=0;
-  if(G.lockT>0){bc.fillStyle=`rgba(255,255,255,${G.lockT/LOCK*.35})`;p.m.forEach((row,r)=>row.forEach((v,c)=>{if(v&&p.y+r>=HID)bc.fillRect((p.x+c)*CELL+2,(p.y+r-HID)*CELL+2,CELL-4,CELL-4)}))}}
+  if(G.lockT>0){bc.fillStyle=`rgba(255,255,255,${G.lockT/lockDelay()*.35})`;p.m.forEach((row,r)=>row.forEach((v,c)=>{if(v&&p.y+r>=HID)bc.fillRect((p.x+c)*CELL+2,(p.y+r-HID)*CELL+2,CELL-4,CELL-4)}))}}
  if(G.prismT>0){bc.fillStyle=`hsla(${(now/8)%360},100%,70%,.07)`;bc.fillRect(0,0,w,h)}}
 function drawMini(ctx,p,cx,cy){const m=p.m;let x0=9,x1=-1,y0=9,y1=-1;m.forEach((r,y)=>r.forEach((v,x)=>{if(v){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}));
  const ox=cx-(x1-x0+1)*PC/2,oy=cy-(y1-y0+1)*PC/2;m.forEach((r,y)=>r.forEach((v,x)=>{if(v)ctx.drawImage(v===2?SPRPG[p.t]:SPRP[p.t],ox+(x-x0)*PC,oy+(y-y0)*PC,PC,PC)}))}
@@ -379,10 +403,10 @@ const fmtT=s=>{const m=Math.floor(s/60),x=(s%60).toFixed(s<600?2:1);return m+':'
 function hud(){if(!G)return;$('#sScore').textContent=G.score.toLocaleString();$('#sLevel').textContent=G.level;
  if(G.mode==='sprint'){$('#lLines').textContent='Left';$('#sLines').textContent=Math.max(0,40-G.lines);$('#lBest').textContent='Time'}
  else if(G.mode==='ultra'){$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Time'}
- else{$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Best';$('#sBest').textContent=Math.max(cfg.best.marathon,G.score).toLocaleString()}
+ else{$('#lLines').textContent='Lines';$('#sLines').textContent=G.lines;$('#lBest').textContent='Best';$('#sBest').textContent=Math.max(cfg.best[G.mode]||0,G.score).toLocaleString()}
  const pr=$('#prism');pr.style.setProperty('--p',(G.prismT>0?G.prismT/PRISM_T*100:G.charge)+'%');pr.classList.toggle('ready',G.charge>=100&&!G.prismT);pr.classList.toggle('live',G.prismT>0);
  $('#prismLbl').textContent=G.prismT>0?Math.ceil(G.prismT)+'s':G.charge>=100?'Ready!':Math.floor(G.charge)+'%';
- $('#modeLbl').textContent=MODES.find(m=>m[0]===G.mode)[1]}
+ $('#modeLbl').textContent=MODES.find(m=>m[0]===G.mode)[1]+(adv()?' · '+WORLDS[worldOf(G.level)][1]:'')}
 function clockHud(){if(!G)return;if(G.mode==='sprint')$('#sBest').textContent=fmtT(G.time);if(G.mode==='ultra')$('#sBest').textContent=fmtT(G.left).replace(/\.\d+$/,'')}
 
 /* =================== FX =================== */
@@ -446,8 +470,8 @@ function end(title){state='over';G.cur=null;document.body.classList.remove('ptim
  let nb=false,big,res;
  if(G.mode==='sprint'){const done=G.lines>=40;big=done?fmtT(G.time):`${G.lines}/40`;if(done&&(!cfg.best.sprint||G.time<cfg.best.sprint)){cfg.best.sprint=G.time;nb=true}
   res=[['Time',fmtT(G.time)],['Score',G.score.toLocaleString()],['Best',cfg.best.sprint?fmtT(cfg.best.sprint):'none']]}
- else{big=G.score.toLocaleString();if(G.score>cfg.best[G.mode]){cfg.best[G.mode]=G.score;nb=G.score>0}res=[['Lines',G.lines],['Level',G.level],['Best',cfg.best[G.mode].toLocaleString()]]}
- res.push(['Prism Bursts',G.bursts],['Max combo',Math.max(0,G.maxCombo)],['Gems',G.gems]);persist();
+ else{big=G.score.toLocaleString();if(G.score>(cfg.best[G.mode]||0)){cfg.best[G.mode]=G.score;nb=G.score>0}res=[['Lines',G.lines],['Level',G.level],['Best',cfg.best[G.mode].toLocaleString()]]}
+ res.push(['Prism Bursts',G.bursts],['Max combo',Math.max(0,G.maxCombo)],adv()?['Stones',G.stones]:['Gems',G.gems]);persist();
  $('#endT').textContent=title;$('#endBig').textContent=big;$('#endNew').hidden=!nb;$('#endRes').innerHTML=res.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
  stopMusic();sfx(nb?'record':'over');setTimeout(()=>{show('ovEnd')},RM?0:700)}
 
@@ -469,7 +493,7 @@ bd.addEventListener('pointermove',e=>{if(!tp||state!=='play')return;const dx=e.c
 addEventListener('pointerup',e=>{if(!tp)return;const dx=e.clientX-tp.x,dy=e.clientY-tp.y,dtm=performance.now()-tp.t,o=tp;tp=null;held.soft=0;
  if(state!=='play')return;if(dy>60&&dtm<260&&Math.abs(dy)>Math.abs(dx)*1.5){press('drop');return}if(dy<-60&&dtm<300&&Math.abs(dy)>Math.abs(dx)){press('hold');return}
  if(!o.moved&&Math.abs(dx)<10&&Math.abs(dy)<10&&dtm<300)press('rot')});
-$('#prism').onclick=()=>press('prism');$('#bPause').onclick=()=>{ac();state==='play'?pause():state==='pause'?resume():null};
+$('#prism').onclick=()=>press('prism');$('#holdCard').addEventListener('pointerdown',e=>{e.preventDefault();press('hold')});$('#bPause').onclick=()=>{ac();state==='play'?pause():state==='pause'?resume():null};
 $('#bMusic').onclick=()=>{ac();setMusic(cfg.music?0:1);if(cfg.music)music(state==='menu'?'menu':'game',true)};$('#bSfx').onclick=()=>{ac();setSfx(cfg.sfx?0:1);sfx('click')};
 for(const id of['#mMusic','#pMusic'])$(id).onclick=()=>{ac();setMusic(cfg.music?0:1)};for(const id of['#mSfx','#pSfx'])$(id).onclick=()=>{ac();setSfx(cfg.sfx?0:1);sfx('click')};
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('.mc');if(b)start(b.dataset.m)});
