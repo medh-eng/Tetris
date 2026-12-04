@@ -6,7 +6,8 @@ const PF = require('../js/core.js');
 const { COLS, ROWS, HID } = PF;
 const I = 0, O = 1, T = 2, S = 3, Z = 4, J = 5, L = 6;
 
-/* Build a board from text rows aligned to the bottom: '#' block, '*' gem, 's' stone, '.' empty */
+/* Build a board from text rows aligned to the bottom: '#' block, '*' gem, 's' stone, 'n' nova,
+   'm' magma, '0'-'9' pulsar with that fuse, '.' empty */
 function board(...rows) {
   const b = PF.emptyBoard();
   rows.forEach((line, i) => {
@@ -15,6 +16,9 @@ function board(...rows) {
       if (ch === '#') b[r][c] = { c: 0, g: false };
       if (ch === '*') b[r][c] = { c: 0, g: true };
       if (ch === 's') b[r][c] = { c: PF.STONE, g: false, s: 1 };
+      if (ch === 'n') b[r][c] = { c: 0, g: false, n: 1 };
+      if (ch === 'm') b[r][c] = { c: PF.MAGMA, g: false, m: 1 };
+      if (/[0-9]/.test(ch)) b[r][c] = { c: 0, g: false, p: +ch };
     });
   });
   return b;
@@ -206,7 +210,7 @@ test('a Prism Burst (4 rows) leaves a perfect clear', () => {
 
 test('countSpecial counts gems and stones in the cleared rows only', () => {
   const b = board('*#########', 'ss.sssssss', '**ssssssss');
-  assert.deepEqual(PF.countSpecial(b, [ROWS - 3, ROWS - 1]), { gems: 3, stones: 8 });
+  assert.deepEqual(PF.countSpecial(b, [ROWS - 3, ROWS - 1]), { gems: 3, stones: 8, novas: 0, pulsars: 0, magma: 0 });
 });
 
 test('topRow and danger zone', () => {
@@ -286,19 +290,24 @@ test('Prism does not charge during Prism Time', () => {
 });
 
 /* ---------------- levels, worlds, speed ---------------- */
-test('level rises every 10 lines and caps at 30', () => {
+test('level rises every 10 lines and caps at 60', () => {
   assert.equal(PF.levelFor('marathon', 0), 1);
   assert.equal(PF.levelFor('marathon', 9), 1);
   assert.equal(PF.levelFor('marathon', 10), 2);
   assert.equal(PF.levelFor('marathon', 290), 30);
-  assert.equal(PF.levelFor('marathon', 999), 30);
+  assert.equal(PF.levelFor('marathon', 300), 31);
+  assert.equal(PF.levelFor('marathon', 590), 60);
+  assert.equal(PF.levelFor('marathon', 9999), 60);
+  assert.equal(PF.levelFor('marathon', 0, 43), 43);
   assert.equal(PF.levelFor('ultra', 25), 3);
 });
 
 test('Master starts at 15; Sprint stays at level 1', () => {
   assert.equal(PF.levelFor('master', 0), 15);
   assert.equal(PF.levelFor('master', 30), 18);
-  assert.equal(PF.levelFor('master', 500), 30);
+  assert.equal(PF.levelFor('master', 500), 60);
+  assert.equal(PF.levelFor('ascent', 0), 31);
+  assert.equal(PF.levelFor('ascent', 125), 43);
   assert.equal(PF.levelFor('sprint', 39), 1);
 });
 
@@ -308,6 +317,22 @@ test('world boundaries', () => {
   assert.equal(names(10), 'Obsidian'); assert.equal(names(14), 'Obsidian');
   assert.equal(names(15), 'Storm'); assert.equal(names(20), 'Eclipse');
   assert.equal(names(25), 'Supernova'); assert.equal(names(30), 'Supernova');
+  assert.equal(names(31), 'Shardstorm'); assert.equal(names(36), 'Shardstorm');
+  assert.equal(names(37), 'Mirage'); assert.equal(names(43), 'Magma');
+  assert.equal(names(49), 'Pulsar'); assert.equal(names(55), 'Singularity'); assert.equal(names(60), 'Singularity');
+});
+
+test('levels 31-60: five worlds of 6 levels, each with its own twist', () => {
+  const late = PF.WORLDS.filter(w => w[0] > 30);
+  assert.equal(late.length, 5);
+  late.forEach((w, i) => assert.equal(w[0], 31 + i * 6));
+  const f = n => PF.features('marathon', n);
+  assert.ok(f(31).shards && f(31).nova && !f(31).phantom);
+  assert.ok(f(37).phantom); assert.ok(f(43).magma); assert.ok(f(49).pulsar);
+  const s = f(60);
+  assert.ok(s.shards && s.nova && s.phantom && s.magma && s.pulsar, 'Singularity has everything');
+  assert.deepEqual(f(30), {}); assert.deepEqual(PF.features('ultra', 40), {}); assert.deepEqual(PF.features('daily', 40), {});
+  assert.ok(PF.features('ascent', 31).shards);
 });
 
 test('stones and shorter lock only in Marathon and Master', () => {
@@ -321,8 +346,12 @@ test('stones and shorter lock only in Marathon and Master', () => {
   assert.equal(PF.lockDelay('ultra', 25), 0.5);
 });
 
-test('worlds get harder: stones more often and lock time never longer', () => {
-  for (let i = 2; i < PF.WORLDS.length; i++) {
+test('worlds get harder: lock time never longer; first sky raises stones faster each world', () => {
+  for (let i = 1; i < PF.WORLDS.length; i++) {
+    assert.ok(PF.WORLDS[i][3] <= PF.WORLDS[i - 1][3]);
+    assert.ok(PF.WORLDS[i][0] > PF.WORLDS[i - 1][0]);
+  }
+  for (let i = 2; i < 5; i++) {
     assert.ok(PF.WORLDS[i][4] < PF.WORLDS[i - 1][4]);
     assert.ok(PF.WORLDS[i][3] <= PF.WORLDS[i - 1][3]);
     assert.ok(PF.WORLDS[i][0] > PF.WORLDS[i - 1][0]);
@@ -369,8 +398,8 @@ test('seeded RNG is repeatable and in [0, 1)', () => {
   for (let i = 0; i < 100; i++) { const x = a(); assert.equal(x, b()); assert.ok(x >= 0 && x < 1); }
 });
 
-test('mode table lists the five modes', () => {
-  assert.deepEqual(PF.MODES.map(m => m[0]), ['daily', 'marathon', 'master', 'sprint', 'ultra']);
+test('mode table lists the six modes', () => {
+  assert.deepEqual(PF.MODES.map(m => m[0]), ['daily', 'marathon', 'master', 'ascent', 'sprint', 'ultra']);
 });
 
 /* ---------------- simulated games ---------------- */
@@ -477,4 +506,154 @@ test('streak shown in the menu breaks once a day is missed', () => {
   assert.equal(PF.liveStreak(s, '2026-12-04'), 4);
   assert.equal(PF.liveStreak(s, '2026-12-05'), 0);
   assert.equal(PF.liveStreak(undefined, '2026-12-05'), 0);
+});
+
+/* ---------------- levels 31-60 ---------------- */
+test('shards: five 5-block shapes in a 3x3 box, drawn with the I-less kick table', () => {
+  assert.equal(PF.SHARDS.length, 5);
+  PF.SHARDS.forEach(m => { assert.equal(blocks(m), 5); assert.equal(m.length, 3); });
+  PF.SHARD_TYPES.forEach(t => {
+    assert.ok(PF.isShard(t));
+    const p = PF.spawnPiece(PF.newPiece(t, () => 0.99));
+    assert.equal(p.x, 3); assert.equal(blocks(p.m), 5);
+    let q = p; for (let k = 0; k < 4; k++) q = PF.tryRotate(PF.emptyBoard(), { ...q, y: 8 }, 1);
+    assert.deepEqual(q.m, p.m, 'four turns come back to the start');
+  });
+  assert.ok(!PF.isShard(0) && !PF.isShard(PF.STONE) && !PF.isShard(PF.MAGMA));
+});
+
+test('randomizer: plain draws are unchanged by the shard code (Daily seeds stay the same)', () => {
+  const a = PF.randomizer(PF.seeded(77)), b = PF.randomizer(PF.seeded(77));
+  for (let i = 0; i < 70; i++) assert.deepEqual(a.next(), b.next({}));
+});
+
+test('randomizer: shards:1 adds exactly one shard to every bag, cycling all five', () => {
+  const r = PF.randomizer(PF.seeded(5), 0), seen = [];
+  for (let bag = 0; bag < 10; bag++) {
+    const got = Array.from({ length: 8 }, () => r.next({ shards: 1 }).t);
+    assert.deepEqual(got.filter(t => t < 7).sort(), [0, 1, 2, 3, 4, 5, 6]);
+    const sh = got.filter(PF.isShard); assert.equal(sh.length, 1); seen.push(sh[0]);
+  }
+  const num = a => a.sort((x, y) => x - y);
+  assert.deepEqual(num(seen.slice(0, 5)), PF.SHARD_TYPES);
+  assert.deepEqual(num(seen.slice(5)), PF.SHARD_TYPES);
+});
+
+test('randomizer: shards:2 adds a shard to every second bag', () => {
+  const r = PF.randomizer(PF.seeded(9), 0);
+  const n = Array.from({ length: 7 * 6 + 3 }, () => r.next({ shards: 2 }).t).filter(PF.isShard).length;
+  assert.equal(n, 3);
+});
+
+test('nova and pulsar marks only appear when the world sets a chance', () => {
+  let nova = 0, puls = 0;
+  const rng = PF.seeded(3);
+  for (let i = 0; i < 4000; i++) {
+    const v = Math.max(...PF.newPiece(2, rng, 0.12, { nova: 0.1, pulsar: 0.1 }).m.flat());
+    if (v === 3) nova++; if (v === 4) puls++;
+  }
+  assert.ok(nova > 200 && nova < 500, 'nova ' + nova);
+  assert.ok(puls > 150 && puls < 450, 'pulsar ' + puls);
+  const plain = PF.newPiece(2, () => 0.01, 0, {});
+  assert.equal(Math.max(...plain.m.flat()), 1);
+});
+
+test('placePiece writes nova and pulsar cells; Hold keeps the mark', () => {
+  const b = PF.emptyBoard();
+  const p = { t: 2, m: [[0, 3, 0], [1, 4, 1], [0, 0, 0]], x: 0, y: ROWS - 2, rot: 0 };
+  PF.placePiece(b, p, 9);
+  assert.deepEqual(b[ROWS - 2][1], { c: 2, g: false, n: 1 });
+  assert.deepEqual(b[ROWS - 1][1], { c: 2, g: false, p: 9 });
+  assert.equal(Math.max(...PF.resetPiece({ t: 9, m: [[1, 0, 1], [1, 4, 1], [0, 0, 0]] }).m.flat()), 4);
+});
+
+test('nova blasts the row below a cleared row, and chains', () => {
+  const b = board('###n######', 'n#.#######', '#n#######.', '##.....###');
+  const rows = PF.fullRows(b);
+  assert.deepEqual(rows, [ROWS - 4]);
+  assert.deepEqual(PF.novaRows(b, rows), [ROWS - 3, ROWS - 2, ROWS - 1]);
+  assert.deepEqual(PF.novaRows(board('###n######', '..........', '##########'), [ROWS - 3]), [], 'empty row stops it');
+  assert.deepEqual(PF.novaRows(board('##########'), [ROWS - 1]), [], 'no nova, no blast');
+});
+
+test('nova scoring: +150 per blasted row × level, chains named, Prism charge +10 each', () => {
+  const one = PF.scoreClear({ lines: 1, level: 3, blasts: 1 });
+  assert.equal(one.points, 100 * 3 + 150 * 3); assert.equal(one.msg, 'Nova blast!');
+  assert.equal(PF.scoreClear({ lines: 1, level: 1, blasts: 3 }).msg, 'Nova chain ×3!');
+  assert.equal(PF.scoreClear({ lines: 4, level: 1, blasts: 1 }).msg, 'Prism Burst!');
+  assert.equal(PF.chargeAfterClear(0, { lines: 1, blasts: 2 }), 8 + 20);
+});
+
+test('magma rows are solid, never a line, and a nova or a cool removes them', () => {
+  const b = board('#########.', 'mmmmmmmmmm', 'mmmmmmmmmm');
+  assert.deepEqual(PF.fullRows(b), []);
+  assert.equal(PF.magmaCount(b), 2);
+  assert.equal(PF.coolMagma(b), ROWS - 2);
+  assert.equal(PF.magmaCount(b), 1);
+  assert.ok(b[ROWS - 2][0] && !b[ROWS - 2][0].m, 'stack dropped onto the remaining magma');
+  assert.ok(b[ROWS - 2][8] && !b[ROWS - 2][9]);
+  assert.equal(PF.coolMagma(PF.emptyBoard()), -1);
+  const c = board('n#########', 'mmmmmmmmmm');
+  assert.deepEqual(PF.novaRows(c, PF.fullRows(c)), [ROWS - 1]);
+});
+
+test('riseMagma pushes a full magma row and ends the game when the stack is at the top', () => {
+  const b = board('#.........');
+  assert.ok(PF.riseMagma(b));
+  assert.ok(b[ROWS - 1].every(c => c && c.m));
+  assert.ok(b[ROWS - 2][0] && !b[ROWS - 2][0].m);
+  const full = PF.emptyBoard(); full[1][4] = { c: 0, g: false };
+  assert.equal(PF.riseMagma(full), false);
+  assert.equal(PF.coolPoints(4), 1200); assert.equal(PF.coolPoints(4, true), 2400);
+});
+
+test('pulsars tick down once per piece, erupt into stone at 0, and pay when defused', () => {
+  const b = board('2#####....', '#1........');
+  assert.equal(PF.minFuse(b), 1);
+  PF.tickPulsars(b);
+  assert.equal(b[ROWS - 2][0].p, 1); assert.equal(b[ROWS - 1][1].p, 0);
+  assert.equal(PF.eruptPulsars(b), 1);
+  assert.deepEqual(b[ROWS - 1][1], { c: PF.STONE, g: false, s: 1 });
+  assert.equal(PF.minFuse(b), 1);
+  PF.tickPulsars(b); PF.tickPulsars(b);
+  assert.equal(b[ROWS - 2][0].p, 0, 'never below 0');
+  assert.equal(PF.minFuse(PF.emptyBoard()), Infinity);
+  const sc = PF.scoreClear({ lines: 1, level: 2, pulsars: 1 });
+  assert.equal(sc.points, 200 + 800); assert.equal(sc.msg, 'Pulsar defused!');
+  assert.equal(PF.countSpecial(board('0n########'), [ROWS - 1]).pulsars, 1);
+});
+
+test('Marathon world starts unlock by the highest level reached', () => {
+  assert.deepEqual(PF.unlockedWorlds(undefined), [0]);
+  assert.deepEqual(PF.unlockedWorlds(9), [0]);
+  assert.deepEqual(PF.unlockedWorlds(10), [0, 1]);
+  assert.deepEqual(PF.unlockedWorlds(36), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(PF.unlockedWorlds(60), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
+test('simulation: 3000 drops through Singularity rules never break the board', () => {
+  const rng = PF.seeded(4242), pieces = PF.randomizer(rng), ex = PF.features('marathon', 58);
+  let b = PF.emptyBoard(), games = 0, cleared = 0, blasted = 0, erupted = 0;
+  for (let i = 0; i < 3000; i++) {
+    let p = PF.spawnPiece(pieces.next(ex));
+    if (PF.collide(b, p.m, p.x, p.y)) { b = PF.emptyBoard(); games++; continue; }
+    const turns = Math.floor(rng() * 4);
+    for (let k = 0; k < turns; k++) p = PF.tryRotate(b, p, 1) || p;
+    const dx = Math.floor(rng() * 10) - 5, dir = Math.sign(dx);
+    for (let k = 0; k < Math.abs(dx); k++) if (!PF.collide(b, p.m, p.x + dir, p.y)) p = { ...p, x: p.x + dir };
+    p = { ...p, y: PF.ghostY(b, p) };
+    PF.tickPulsars(b);
+    if (!PF.placePiece(b, p, ex.fuse)) { b = PF.emptyBoard(); games++; continue; }
+    const rows = PF.fullRows(b), extra = PF.novaRows(b, rows);
+    cleared += rows.length; blasted += extra.length;
+    PF.clearRows(b, rows.concat(extra));
+    if (rows.length >= PF.COOL_LINES) PF.coolMagma(b);
+    erupted += PF.eruptPulsars(b);
+    if (i % ex.magma === 0 && !PF.riseMagma(b)) { b = PF.emptyBoard(); games++; continue; }
+    assert.equal(b.length, ROWS);
+    assert.ok(b.every(r => r.length === COLS));
+    assert.deepEqual(PF.fullRows(b), []);
+    assert.ok(b.every(r => r.every(c => !c || c.p == null || c.p >= 0)));
+  }
+  assert.ok(games > 0 && erupted > 0, JSON.stringify({ games, cleared, blasted, erupted }));
 });

@@ -14,9 +14,11 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 | **Prism Time** | Clears charge the Prism crystal. When it's full, trigger 8 seconds where everything slows (pieces, clock and music) and points double |
 | **Living sky** | Aurora waves and floating prisms. The colour shifts every level and turns rainbow during Prism Time. The well glows red when your stack is too high |
 | **Built-in music** | A generated synthwave track that speeds up as levels rise. Replace it with your own files (see `audio/README.md`) |
-| **5 worlds, 30 levels** | Marathon runs through Aurora (1–9), **Obsidian** (10–14, stone rows with one gap rise from the floor every 12 pieces), **Storm** (15–19, stones every 10, shorter lock time), **Eclipse** (20–24, every 8) and **Supernova** (25–30, every 7, shortest lock time). A bar under the well counts down to the next stone row and turns red just before it rises. Clearing stone pays a bonus, and no stones rise during Prism Time |
+| **10 worlds, 60 levels** | Marathon runs through Aurora (1–9), **Obsidian** (10–14, stone rows with one gap rise from the floor every 12 pieces), **Storm** (15–19, stones every 10, shorter lock time), **Eclipse** (20–24, every 8) and **Supernova** (25–30, every 7). A bar under the well counts down to the next stone row and turns red just before it rises. Clearing stone pays a bonus, and no stones rise during Prism Time. Then five advanced worlds, each with its own twist (see below) |
+| **Advanced worlds 31–60** | **Shardstorm** (31–36): 5-block **shards** (P, U, V, T, W shapes with a cut-glass mark) join the pieces, and white-star **nova gems** appear: clear a nova's row and it also blasts the row below, stones included, and novas chain. **Mirage** (37–42): settled gems fade to glass after a second; every clear and Prism Time light them up again. **Magma** (43–48): solid magma rows rise every 12 pieces (orange bar). They never count as a line; a clear of 2+ lines at once cools the top one, or a nova blasts it. **Pulsar** (49–54): pulsar gems carry a number that drops with every piece placed. Clear them before 0 or they turn to stone and push up 2 stone rows. **Singularity** (55–60): everything at once, faster pulsars, shortest lock time. Each world has its own sky (shard storm, heat shimmer, embers, pulse rings, a black-hole vortex), well frame and an intro card the first time you reach it |
+| **World select** | Marathon remembers the highest level you reach. Once you've reached a second world, tapping Marathon lets you start from any world you've unlocked |
 | **Daily Challenge** | A new 2-minute game every day. Everyone gets the same pieces and gems, plus one twist picked for the day: **Gem Rush** (1 in 3 pieces has a gem), **Stone Day** (stone rows every 10 pieces), **Fast Start** (begin at level 6) or **Classic**. Keeps your best for today and a day streak. *Copy result* gives a shareable line like `PRISMFALL Daily #12 (Stone Day): 18,450 · 32 lines · 1 Prism Bursts · 5-day streak` |
-| **5 modes** | **Daily Challenge**, **Marathon** (30 levels, 5 worlds), **Master** (starts at level 15 for experts), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
+| **6 modes** | **Daily Challenge**, **Marathon** (60 levels, 10 worlds, world select), **Master** (starts at level 15 for experts), **Ascent** (starts at level 31, the advanced worlds), **Sprint 40** (fastest time to 40 lines), **Ultra 2:00** (score attack) |
 | **Modern controls** | Hold, 5-piece preview, wall kicks, lock delay, combos, perfect-clear bonus |
 
 ## Controls
@@ -33,7 +35,9 @@ Play it: open `index.html` in a browser, or switch on GitHub Pages (Settings →
 
 ## Scoring
 
-Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Stone block cleared +30 × level. Combo +50 × combo × level. Gem +250 each × level. Perfect clear +2000 × level. Prism Time doubles everything. Drops score 1 point per row (soft) or 2 per row (hard).
+Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Stone block cleared +30 × level. Combo +50 × combo × level. Gem +250 each × level. Nova-blasted row +150 × level. Pulsar defused +400 × level. Magma row cooled +300 × level. Perfect clear +2000 × level. Prism Time doubles everything. Drops score 1 point per row (soft) or 2 per row (hard).
+
+Speed: pieces reach full speed (they drop instantly) around level 20, so from level 31 on, the difficulty comes from the new twists, faster rising rows and shorter lock time (0.30 s down to 0.25 s), not from falling speed.
 
 ## Project layout
 
@@ -41,7 +45,7 @@ Single 100 · Double 300 · Triple 500 · Prism Burst 800, all × level. Stone b
 |---|---|
 | `index.html` | Page structure: well, side panels, touch pad, menus |
 | `css/prismfall.css` | All styling and animations |
-| `js/core.js` | **Game rules** with no screen or sound code: pieces and 7-bag, rotation and wall kicks, collision, line clears, scoring, Prism meter, levels, worlds, stone rows. This is what the tests check |
+| `js/core.js` | **Game rules** with no screen or sound code: pieces, shards and 7-bag, rotation and wall kicks, collision, line clears, scoring, Prism meter, levels, worlds and their features (`WORLDS` table), stone and magma rows, nova blasts, pulsars. This is what the tests check |
 | `js/shell.js` | Shared setup: colours, timings, saved settings |
 | `js/audio.js` | Music and sound effects (files in `audio/`, synth fallback) |
 | `js/render.js` | Gem sprites, the well, HUD, sky and shatter effects, screen layout |
@@ -53,8 +57,8 @@ Change a rule (points, speeds, world settings) in `js/core.js`, then run the tes
 
 You need [Node.js](https://nodejs.org) 18 or newer.
 
-- `npm test` runs 60 rule tests in about a second: bag fairness, rotation and wall kicks, collision, line clears, every scoring bonus, Prism charge, level and world changes, stone rows, Daily Challenge seeds, twists and streaks, plus 2,000 simulated drops
-- `npm run test:browser` opens the real game in a headless browser (desktop and phone sizes), plays it, forces a Prism Burst, pauses, plays to game over, then plays the Daily twice to check the pieces match and the streak saves, and fails on any JavaScript error. First run `npm i -D playwright && npx playwright install chromium`
+- `npm test` runs 74 rule tests in about a second: bag fairness, rotation and wall kicks, collision, line clears, every scoring bonus, Prism charge, level and world changes, stone rows, Daily Challenge seeds, twists and streaks, shards, nova blasts and chains, magma, pulsars, world unlocks, plus 2,000 simulated drops and 3,000 more under Singularity rules
+- `npm run test:browser` opens the real game in a headless browser (desktop and phone sizes), plays it, forces a Prism Burst, pauses, plays to game over, plays the Daily twice to check the pieces match and the streak saves, then starts Ascent, forces a nova blast, a magma cool and a pulsar eruption, opens the world picker and plays a level-43 game. It fails on any JavaScript error and saves screenshots of each new world in `test/browser/`. First run `npm i -D playwright && npx playwright install chromium`
 
 GitHub runs both automatically on every push (see the Actions tab).
 
@@ -65,7 +69,7 @@ GitHub runs both automatically on every push (see the Actions tab).
 ## Roadmap
 
 1. ~~Your own music and sound effects~~ done: 3 music tracks and 8 sound effects added, trimmed and balanced. Still using built-in sounds: move, rotate, lock, hold, combo, perfect clear, countdown, go, new record
-2. ~~Advanced levels~~ done: 5 worlds up to level 30, stone rows, Master mode
+2. ~~Advanced levels~~ done: 10 worlds up to level 60, stone rows, shards, nova, mirage, magma, pulsars, Master and Ascent modes, world select. Next: **levels 61–90**
 3. ~~Fast thumb controls~~ done: ◀ ▶ at the edges, big Rotate in the centre
 4. ~~Daily challenge~~ done: same seed for everyone each day, 4 rotating twists, daily best and streak, shareable result. Still to do: **online leaderboard** (needs a small server or a service such as Firebase; the daily seed is ready for it)
 5. Unlockable gem skins (festival colours, neon, marble)
