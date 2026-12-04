@@ -1,0 +1,15 @@
+{
+  "appId": "com.medhaneeka.prismfall",
+  "appName": "Prismfall",
+  "webDir": "www",
+  "backgroundColor": "#0a0820",
+  "android": {
+    "backgroundColor": "#0a0820",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0a0820" }
+  }
+}

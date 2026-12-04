@@ -3,6 +3,11 @@
    PICTURE: the glass well with faceted gem blocks over a slow aurora sky
    COLOUR and TYPE: indigo night #0a0820, seven jewel tones, aurora that shifts hue each level; Unbounded + Outfit
    LAYOUT: hold + Prism charge | well | next queue; touch pad under the well on phones */
+@font-face{font-family:Unbounded;font-weight:600;font-display:swap;src:url(../fonts/unbounded-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Unbounded;font-weight:800;font-display:swap;src:url(../fonts/unbounded-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:Outfit;font-weight:400;font-display:swap;src:url(../fonts/outfit-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Outfit;font-weight:600;font-display:swap;src:url(../fonts/outfit-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(../fonts/outfit-latin-700-normal.woff2) format('woff2')}
 :root{color-scheme:dark;--bg:#0a0820;--ink:#f2f0ff;--mute:#a6a2d4;--glass:rgba(20,18,56,.62);--line:rgba(170,160,255,.22);--a:#45e6ff;--b:#ff4fb8;--c:#ffd84a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -64,7 +69,7 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
 .ov.show{display:grid}
 .panel{width:min(440px,100%);max-height:calc(100svh - 32px);overflow:auto;background:linear-gradient(160deg,#1c1856,#0b0a2a);border:1px solid var(--line);border-radius:24px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:rise .3s ease-out}
 .panel h2{font:800 30px/1.1 Unbounded,sans-serif;margin:0 0 8px;text-wrap:balance}
-.panel h2.logo{font-size:40px}
+.panel h2.logo{font-size:clamp(28px,10.5vw,40px)}
 .panel h3{font-size:16px;color:var(--mute);margin:16px 0 6px;font-weight:600}
 .panel p{margin:0 0 10px;color:#dad6ff}
 .panel ul{margin:0;padding-left:20px;color:#dad6ff}.panel li{margin-bottom:6px}
@@ -95,7 +100,7 @@ body.touch .pad{display:grid}body.touch .keys,body.narrow .keys{display:none}
 .sk .bar{width:82%;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;margin:2px 0}.sk .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--a),var(--b))}
 .unl div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:6px;border-radius:14px;border:1px solid rgba(255,216,74,.6);background:linear-gradient(135deg,rgba(255,216,74,.16),rgba(255,79,184,.12));animation:rise .4s ease-out}
 .unl small{display:block;color:var(--c);font-size:13px;font-weight:600}.unl b{font-size:18px}.unl .btn{min-height:40px;font-size:15px}.unl .btn:disabled{opacity:.6}
-.tog{display:flex;gap:8px;margin-top:8px}.tog .btn{flex:1}
+.tog{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tog .btn{flex:1 1 110px;font-size:15px;padding:0 10px}
 /* world picker */
 #worlds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .wc{display:flex;align-items:center;gap:9px;text-align:left;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;min-height:56px}
@@ -117,6 +122,19 @@ body[data-world="6"]:not(.ptime):not(.danger) .well{background:linear-gradient(1
 body[data-world="7"]:not(.ptime):not(.danger) .well{background:linear-gradient(0deg,#ff3b1f,#ffb03a 60%,rgba(255,90,31,.6));box-shadow:0 10px 60px rgba(255,80,20,.55),0 24px 60px rgba(0,0,0,.6)}
 body[data-world="8"]:not(.ptime):not(.danger) .well{background:linear-gradient(160deg,#ff4fb8,#7a5cff,#ff4fb8);box-shadow:0 0 50px rgba(255,79,184,.45),0 24px 60px rgba(0,0,0,.6);animation:pulsar 1.7s ease-in-out infinite}
 body[data-world="9"]:not(.ptime):not(.danger) .well{background:linear-gradient(90deg,#b46bff,#1a0b3a,#45e6ff,#1a0b3a,#b46bff);background-size:300% 100%;animation:flow 6s linear infinite;box-shadow:0 0 70px rgba(122,92,255,.55),0 24px 60px rgba(0,0,0,.7)}
+body[data-world="10"]:not(.ptime):not(.danger) .well{background:linear-gradient(160deg,#ffb35a,#7a3b14,#ffb35a);box-shadow:0 0 50px rgba(255,150,60,.4),0 24px 60px rgba(0,0,0,.6)}
+body[data-world="11"]:not(.ptime):not(.danger) .well{background:linear-gradient(90deg,#9fe8ff,#ffffff 50%,#9fe8ff);box-shadow:0 0 50px rgba(160,230,255,.4),0 24px 60px rgba(0,0,0,.6)}
+body[data-world="12"]:not(.ptime):not(.danger) .well{background:linear-gradient(160deg,#2a2e55,#0a0a18,#2a2e55);box-shadow:0 0 30px rgba(120,130,255,.25),0 24px 60px rgba(0,0,0,.8)}
+body[data-world="13"]:not(.ptime):not(.danger) .well{background:linear-gradient(160deg,#ff8c3c,#1a0800 50%,#ff8c3c);box-shadow:0 0 60px rgba(255,120,40,.45),0 24px 60px rgba(0,0,0,.8)}
+body[data-world="14"]:not(.ptime):not(.danger) .well{background:linear-gradient(90deg,#fff2c0,#ffd84a,#1a1200,#ffd84a,#fff2c0);background-size:300% 100%;animation:flow 4s linear infinite;box-shadow:0 0 80px rgba(255,216,74,.5),0 24px 60px rgba(0,0,0,.8)}
+.wc[data-w="10"] i{background:linear-gradient(135deg,#ffb35a,#a0521e)}.wc[data-w="11"] i{background:linear-gradient(135deg,#fff,#9fe8ff)}.wc[data-w="12"] i{background:linear-gradient(135deg,#2a2e55,#6b72c9);color:#fff}
+.wc[data-w="13"] i{background:linear-gradient(135deg,#000,#ff8c3c);color:#fff}.wc[data-w="14"] i{background:linear-gradient(135deg,#fff2c0,#ffd84a)}
+.intro[data-w="10"]{--wa:#ffb35a}.intro[data-w="11"]{--wa:#9fe8ff}.intro[data-w="12"]{--wa:#8c93ff}.intro[data-w="13"]{--wa:#ff8c3c}.intro[data-w="14"]{--wa:#ffd84a}
+.c-hold.sealed canvas{opacity:.15}.c-hold.sealed small::after{content:" · sealed"!important;color:#ff8a9a}
+.prism.sealed{opacity:.45;cursor:default}.prism.sealed .pf{height:0!important}
+.mc.locked{opacity:.55}.mc.locked:hover{background:rgba(255,255,255,.04);border-color:var(--line)}
+.panel.won{border-color:#ffd84a;box-shadow:0 0 80px rgba(255,216,74,.45),0 30px 80px rgba(0,0,0,.6)}
+.panel.won h2{background:linear-gradient(90deg,#fff2c0,#ffd84a,#ff4fb8);-webkit-background-clip:text;background-clip:text;color:transparent}
 @keyframes pulsar{50%{box-shadow:0 0 80px rgba(255,79,184,.8),0 24px 60px rgba(0,0,0,.6)}}
 @keyframes ban{0%{transform:scale(.3);opacity:0}18%{transform:scale(1.12);opacity:1}30%{transform:scale(1)}72%{opacity:1}100%{transform:translateY(-26px);opacity:0}}
 @keyframes cnt{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}

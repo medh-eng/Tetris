@@ -2,11 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Prismfall</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="description" content="Prismfall: a falling-gems puzzle game. 90 levels across 15 worlds, from the calm Aurora to the near-impossible Zenith.">
+<meta name="theme-color" content="#0a0820">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/prismfall.css">
 </head>
 <body>
@@ -53,8 +55,8 @@
   <h3>Gem skins</h3>
   <div class="skins" id="skins"></div>
   <h3>Sound</h3>
-  <div class="tog"><button class="btn ghost" id="mMusic"></button><button class="btn ghost" id="mSfx"></button></div>
-  <div class="row"><button class="btn ghost" id="bHow">How to play</button></div>
+  <div class="tog"><button class="btn ghost" id="mMusic"></button><button class="btn ghost" id="mSfx"></button><button class="btn ghost" id="mVib"></button></div>
+  <div class="row"><button class="btn ghost" id="bHow">How to play</button><button class="btn ghost" id="bAbout">About</button></div>
 </div></div>
 
 <div class="ov" id="ovHow"><div class="panel">
@@ -68,6 +70,7 @@
     <li><b>Hold</b> stores a piece for later. The ghost outline shows where it will land.</li>
     <li><b>Worlds</b> (Marathon and Master): Aurora 1–9, then from level 10 <b>Obsidian</b> stone rows rise from the floor. Watch the bar under the well: it turns red just before a stone row rises. Storm (15), Eclipse (20) and Supernova (25–30) raise stones faster and give you less time before a piece locks. Clearing stone pays a bonus. No stones rise during Prism Time.</li>
     <li><b>Levels 31–60</b> (Marathon and <b>Ascent</b>): five more worlds, each with a new twist. <b>Shardstorm</b> (31) adds 5-block shards and <b>nova</b> gems that blast the row below. <b>Mirage</b> (37) fades settled gems to glass. <b>Magma</b> (43) raises solid rows that only a 2+ line clear can cool. <b>Pulsar</b> (49) gems count down and erupt into stone if you don't clear them. <b>Singularity</b> (55–60) throws everything at you.</li>
+    <li><b>Levels 61–90</b> (<b>Apex</b> mode, unlocked at level 61): <b>Tremor</b> quakes shove the stack sideways, <b>Mirror</b> flips the well, <b>Blackout</b> hides all but one next piece and seals Hold, and in the last ten levels (<b>Event Horizon</b> and <b>Zenith</b>) the stack turns invisible and Prism Time is sealed. Clear level 90 to win.</li>
     <li>Marathon remembers the highest world you reach. Next time, pick it to start there.</li>
     <li><b>Daily Challenge</b>: a new 2-minute game every day. Everyone gets the same pieces and the same twist (Gem Rush, Stone Day, Fast Start or Classic). Play once a day to build a streak, then copy your result to challenge friends.</li>
     <li><b>Gem skins</b>: earn new looks for your blocks (Neon, Diwali Lights, Marble, Supernova) by clearing lines, scoring Prism Bursts, keeping a Daily streak and reaching level 25. Festive skins (Christmas Frost in December, New Year Gold from 26 Dec to 10 Jan) can only be earned in season. Pick one in the menu.</li>
@@ -90,9 +93,19 @@
   <div class="row"><button class="btn" id="bIntroOk">Let's go</button></div>
 </div></div>
 
+<div class="ov" id="ovAbout"><div class="panel">
+  <h2>About</h2>
+  <p><b>Prismfall</b> <span id="ver"></span><br>A Medhaneeka Games production.</p>
+  <h3>Privacy</h3>
+  <p>Prismfall collects no personal data. There are no accounts, ads, analytics or trackers, and the game works offline. Your scores, settings and progress are saved only on this device, and uninstalling the game deletes them. Sharing a result only happens when you tap Share, through your phone's own share menu.</p>
+  <h3>Credits</h3>
+  <p>Fonts: Unbounded and Outfit, SIL Open Font License 1.1.<br>Music and sound effects: used under licence; built-in sounds generated in the game.</p>
+  <div class="row"><button class="btn ghost" id="bAboutOk">Back</button></div>
+</div></div>
+
 <div class="ov" id="ovPause"><div class="panel">
   <h2>Paused</h2>
-  <div class="tog"><button class="btn ghost" id="pMusic"></button><button class="btn ghost" id="pSfx"></button></div>
+  <div class="tog"><button class="btn ghost" id="pMusic"></button><button class="btn ghost" id="pSfx"></button><button class="btn ghost" id="pVib"></button></div>
   <div class="row"><button class="btn" id="bCont">Continue</button><button class="btn ghost" id="bRestart">Restart</button><button class="btn ghost" id="bQuit">Menu</button></div>
 </div></div>
 
@@ -102,7 +115,7 @@
   <div class="big" id="endBig">0</div>
   <div class="res" id="endRes"></div>
   <div class="unl" id="endSkin" hidden></div>
-  <div class="row"><button class="btn" id="bAgain">Play again</button><button class="btn ghost" id="bCopy">Copy result</button><button class="btn ghost" id="bMenu2">Menu</button></div>
+  <div class="row"><button class="btn" id="bAgain">Play again</button><button class="btn ghost" id="bCopy">Share result</button><button class="btn ghost" id="bMenu2">Menu</button></div>
 </div></div>
 
 <script src="js/core.js"></script>
@@ -110,5 +123,6 @@
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
+<script src="js/native.js"></script>
 </body>
 </html>

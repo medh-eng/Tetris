@@ -1,0 +1,52 @@
+name: Android build
+# Builds the Android app in the cloud on every push.
+# - Always: a debug APK you can install on a phone to test (Actions tab → run → Artifacts → prismfall-debug-apk).
+# - When the 4 signing secrets are set: a signed release bundle (.aab) to upload to Google Play (artifact prismfall-play-bundle).
+#   Secrets (Settings → Secrets and variables → Actions): PRISMFALL_KEYSTORE_BASE64, PRISMFALL_KEYSTORE_PASSWORD,
+#   PRISMFALL_KEY_ALIAS, PRISMFALL_KEY_PASSWORD
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.PRISMFALL_KEYSTORE_BASE64 != '' }}
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Copy the game into the Android project
+        run: npm run android:sync
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      # GitHub's Ubuntu runners already include the Android SDK (ANDROID_HOME); Gradle fetches any missing platform
+      - name: Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prismfall-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+      - name: Signed release bundle for Google Play
+        if: env.HAS_KEY == 'true'
+        working-directory: android
+        env:
+          PRISMFALL_KEYSTORE_PASSWORD: ${{ secrets.PRISMFALL_KEYSTORE_PASSWORD }}
+          PRISMFALL_KEY_ALIAS: ${{ secrets.PRISMFALL_KEY_ALIAS }}
+          PRISMFALL_KEY_PASSWORD: ${{ secrets.PRISMFALL_KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.PRISMFALL_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          PRISMFALL_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon --stacktrace
+      - if: env.HAS_KEY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismfall-play-bundle
+          path: android/app/build/outputs/bundle/release/*.aab
