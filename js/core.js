@@ -52,9 +52,10 @@
   };
   const MODES = [
     ['daily', 'Daily Challenge', 'Same pieces for everyone today. Two minutes, one twist.'],
-    ['marathon', 'Marathon', '60 levels across 10 worlds. Start from any world you have reached.'],
+    ['marathon', 'Marathon', '90 levels across 15 worlds. Start from any world you have reached.'],
     ['master', 'Master', 'Expert start at level 15, deep in the Storm world.'],
-    ['ascent', 'Ascent', 'Levels 31–60: shards, mirage, magma and pulsars.'],
+    ['ascent', 'Ascent', 'Starts at level 31: shards, mirage, magma, pulsars and beyond.'],
+    ['apex', 'Apex', 'Levels 61–90. Quakes, mirrors, darkness. Almost nobody wins.'],
     ['sprint', 'Sprint 40', 'Clear 40 lines as fast as you can.'],
     ['ultra', 'Ultra 2:00', 'Two minutes. Score as much as you can.']
   ];
@@ -64,7 +65,12 @@
        nova:   chance a piece carries a nova gem (clearing its row also blasts the row below)
        pulsar: chance a piece carries a pulsar; fuse = pieces before it erupts into 2 stone rows
        phantom: settled gems fade to glass; a clear or Prism Time lights them again
-       magma:  a solid magma row rises every N pieces; only a 2+ line clear (or a nova) removes it */
+       magma:  a solid magma row rises every N pieces; only a 2+ line clear (or a nova) removes it
+     Levels 61+:
+       tremor: every N pieces a quake shoves every row one column sideways (where it has room)
+       mirror: every N pieces the whole well flips left to right
+       phantom 2 / 3: faster fade / the stack goes fully invisible
+       preview: how many next pieces you can see; noHold: Hold is sealed; noPrism: Prism Time is sealed */
   const WORLDS = [
     [1, 'Aurora', 'Learn the well', 0.5, 0, {}],
     [10, 'Obsidian', 'Stone rows rise from the floor', 0.5, 12, {}],
@@ -75,9 +81,14 @@
     [37, 'Mirage', 'Settled gems fade to glass. Clears light them up', 0.3, 8, { shards: 2, nova: 0.06, phantom: 1 }],
     [43, 'Magma', 'Magma rises. Clear 2+ lines at once to cool it', 0.28, 10, { shards: 2, nova: 0.08, magma: 12 }],
     [49, 'Pulsar', 'Pulsar gems tick down. Clear them before they erupt', 0.27, 9, { shards: 2, nova: 0.06, pulsar: 0.1, fuse: 12 }],
-    [55, 'Singularity', 'Everything at once. Survive to level 60', 0.25, 8, { shards: 1, nova: 0.08, pulsar: 0.08, fuse: 10, phantom: 1, magma: 16 }]
+    [55, 'Singularity', 'Everything at once. Reach level 61', 0.25, 8, { shards: 1, nova: 0.08, pulsar: 0.08, fuse: 10, phantom: 1, magma: 16 }],
+    [61, 'Tremor', 'Quakes shove the stack sideways', 0.24, 8, { shards: 2, nova: 0.06, pulsar: 0.06, fuse: 11, tremor: 9 }],
+    [67, 'Mirror', 'The well flips left to right', 0.23, 8, { shards: 2, nova: 0.06, magma: 14, mirror: 10 }],
+    [73, 'Blackout', 'One piece of warning. Hold is sealed', 0.22, 7, { shards: 1, nova: 0.06, pulsar: 0.08, fuse: 10, phantom: 2, preview: 1, noHold: 1 }],
+    [81, 'Event Horizon', 'The stack vanishes. Prism Time is sealed', 0.2, 6, { shards: 1, nova: 0.05, pulsar: 0.08, fuse: 9, phantom: 3, noPrism: 1, tremor: 12, magma: 16 }],
+    [86, 'Zenith', 'Everything, invisible, at the edge of possible', 0.17, 5, { shards: 1, nova: 0.04, pulsar: 0.1, fuse: 8, phantom: 3, noPrism: 1, noHold: 1, preview: 1, tremor: 8, mirror: 12, magma: 12 }]
   ];
-  const MAXLV = 60, SPRINT_LINES = 40, ULTRA_SECONDS = 120, PRISM_T = 8, LOCK_RESETS = 15;
+  const MAXLV = 90, SPRINT_LINES = 40, ULTRA_SECONDS = 120, PRISM_T = 8, LOCK_RESETS = 15;
   const PULSAR_FUSE = 12, PULSAR_ROWS = 2;
   const LINE_POINTS = [0, 100, 300, 500, 800];
   const LINE_CHARGE = [0, 8, 18, 30, 50];
@@ -268,8 +279,14 @@
   const hardDropPoints = rows => 2 * rows;
 
   /* ---------- levels, worlds, speed ---------- */
-  const startLevel = mode => (mode === 'master' ? 15 : mode === 'ascent' ? 31 : 1);
-  const hasWorlds = mode => mode === 'marathon' || mode === 'master' || mode === 'ascent';
+  const START = { master: 15, ascent: 31, apex: 61 };
+  const startLevel = mode => START[mode] || 1;
+  const hasWorlds = mode => mode === 'marathon' || mode === 'master' || mode === 'ascent' || mode === 'apex';
+  /* Apex opens once a player has reached level 61 in any worlds mode. */
+  const APEX_UNLOCK = 61;
+  const modeLocked = (mode, reached) => mode === 'apex' && (reached || 1) < APEX_UNLOCK;
+  /* The game is won by clearing level 90: 10 more lines once you are on it. */
+  const isVictory = (mode, lines, start = startLevel(mode)) => hasWorlds(mode) && start + Math.floor(lines / 10) > MAXLV;
   function levelFor(mode, lines, start = startLevel(mode)) {
     if (mode === 'sprint') return start;
     return Math.min(MAXLV, start + Math.floor(lines / 10));
@@ -328,6 +345,21 @@
     board.forEach(r => r.forEach(c => { if (c && c.p === 0) { delete c.p; c.c = STONE; c.s = 1; n++; } }));
     return n;
   }
+  /* ---------- tremor and mirror (levels 61+) ---------- */
+  /* A quake shoves every row one column in dir (-1 left, +1 right) if its edge cell on that side is empty.
+     Full rows (magma) cannot move. Returns how many rows moved. */
+  function quake(board, dir) {
+    let moved = 0;
+    board.forEach((row, r) => {
+      if (!row.some(Boolean)) return;
+      if (dir > 0 && !row[COLS - 1]) { row.pop(); row.unshift(null); moved++; }
+      else if (dir < 0 && !row[0]) { row.shift(); row.push(null); moved++; }
+    });
+    return moved;
+  }
+  /* Flips the well left to right. */
+  function mirror(board) { board.forEach(r => r.reverse()); return board; }
+
   const minFuse = board => {
     let m = Infinity;
     board.forEach(r => r.forEach(c => { if (c && c.p != null) m = Math.min(m, c.p); }));
@@ -396,7 +428,7 @@
     rotCW, rotCCW, collide, tryRotate, ghostY, grounded, placePiece,
     fullRows, novaRows, clearRows, isEmpty, countSpecial, topRow, inDanger,
     scoreClear, chargeAfterClear, coolPoints, perfectClearBonus, softDropPoints, hardDropPoints,
-    startLevel, hasWorlds, levelFor, worldOf, lockDelay, riseEvery, features, unlockedWorlds, gravity,
+    startLevel, hasWorlds, APEX_UNLOCK, modeLocked, isVictory, quake, mirror, levelFor, worldOf, lockDelay, riseEvery, features, unlockedWorlds, gravity,
     riseRow, riseStone, riseMagma, coolMagma, magmaCount, tickPulsars, eruptPulsars, minFuse, fmtTime, seeded,
     DAILY_EPOCH, TWISTS, dateKey, dayNumber, prevKey, dailySeed, dailyRules, updateStreak, liveStreak
   };

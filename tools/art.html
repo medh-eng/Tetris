@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Prismfall art</title>
+<style>
+@font-face{font-family:Unbounded;font-weight:800;src:url(../fonts/unbounded-latin-800-normal.woff2)}
+@font-face{font-family:Outfit;font-weight:600;src:url(../fonts/outfit-latin-600-normal.woff2)}
+body{margin:0;background:#222}canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script>
+/* Draws Prismfall's icon, splash and store graphics. tools/make-art.cjs renders each kind to a PNG.
+   kind: icon (full square icon), fg (adaptive-icon foreground, transparent), bg (adaptive background),
+   splash (2732 square), feature (1024x500 Play Store feature graphic) */
+const JEWEL=['#45e6ff','#ffd84a','#b46bff','#3cf08c','#ff3b5c','#3d6bff','#ff8a1f','#ff6ad5'];
+function sky(x,w,h,deep){
+  const g=x.createRadialGradient(w*.5,h*.42,0,w*.5,h*.5,Math.max(w,h)*.75);
+  g.addColorStop(0,deep?'#2c1d78':'#3a2590');g.addColorStop(.55,'#160f45');g.addColorStop(1,'#07061a');x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.globalCompositeOperation='lighter';
+  [[190,.30],[260,.48],[320,.66]].forEach(([hue,y],i)=>{const y0=h*y,amp=h*.06,gr=x.createLinearGradient(0,y0-amp*2,0,y0+amp*3);
+    gr.addColorStop(0,`hsla(${hue},90%,60%,0)`);gr.addColorStop(.5,`hsla(${hue},90%,60%,.22)`);gr.addColorStop(1,`hsla(${hue+30},90%,50%,0)`);
+    x.fillStyle=gr;x.beginPath();x.moveTo(0,h);for(let px=0;px<=w;px+=8)x.lineTo(px,y0+Math.sin(px/w*6.3+i*1.7)*amp);x.lineTo(w,h);x.closePath();x.fill()});
+  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  for(let i=0;i<w*h/2600;i++){x.fillStyle=`rgba(255,255,255,${.25+r()*.6})`;const z=r()*2.2+.4;x.fillRect(r()*w,r()*h,z,z)}
+  x.globalCompositeOperation='source-over'}
+/* brilliant-cut gem centred at (cx,cy), u = half width of the girdle */
+function gem(x,cx,cy,u,beam,reach=3.2){
+  const P=(a,b)=>[cx+a*u,cy+b*u];
+  const TL=P(-.5,-.62),TM=P(0,-.62),TR=P(.5,-.62),G=[-1,-.5,0,.5,1].map(a=>P(a,-.18)),C=P(0,.95);
+  const facets=[[[G[0],TL,G[1]],5],[[TL,TM,G[2],G[1]],0],[[TM,TR,G[3],G[2]],2],[[TR,G[4],G[3]],7],
+    [[G[0],G[1],C],5],[[G[1],G[2],C],0],[[G[2],G[3],C],2],[[G[3],G[4],C],4]];
+  if(beam){x.save();x.globalCompositeOperation='lighter';
+    const b=x.createLinearGradient(cx-u*2.6,cy-u*1.7,cx-u*.4,cy-u*.3);b.addColorStop(0,'rgba(255,255,255,0)');b.addColorStop(1,'rgba(255,255,255,.75)');
+    x.fillStyle=b;x.beginPath();x.moveTo(cx-u*2.7,cy-u*1.72);x.lineTo(cx-u*2.6,cy-u*1.86);x.lineTo(cx-u*.3,cy-u*.42);x.lineTo(cx-u*.4,cy-u*.22);x.closePath();x.fill();
+    JEWEL.slice(0,7).forEach((c,i)=>{x.fillStyle=c+'55';x.beginPath();x.moveTo(cx+u*.25,cy+u*.25);const a0=-.05+i*.11,a1=a0+.11,R=u*reach;
+      x.lineTo(cx+u*.25+Math.cos(a0)*R,cy+u*.25+Math.sin(a0)*R);x.lineTo(cx+u*.25+Math.cos(a1)*R,cy+u*.25+Math.sin(a1)*R);x.closePath();x.fill()});x.restore()}
+  x.save();x.shadowColor='rgba(180,107,255,.9)';x.shadowBlur=u*.5;x.fillStyle='#fff';x.beginPath();[G[0],TL,TR,G[4],C].forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fill();x.restore();
+  facets.forEach(([pts,ci],k)=>{const col=JEWEL[ci],xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    const g=x.createLinearGradient(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys));
+    g.addColorStop(0,'#ffffff');g.addColorStop(.25,col);g.addColorStop(1,k<4?col:'#130d3a');
+    x.fillStyle=g;x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.fill()});
+  x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=Math.max(2,u*.035);x.lineJoin='round';
+  facets.forEach(([pts])=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.stroke()});
+  x.save();x.globalCompositeOperation='lighter';x.fillStyle='rgba(255,255,255,.9)';x.shadowColor='#fff';x.shadowBlur=u*.3;
+  const sp=(sx,sy,r)=>{x.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4,rr=i%2?r*.18:r;x.lineTo(sx+Math.cos(a)*rr,sy+Math.sin(a)*rr)}x.closePath();x.fill()};
+  sp(cx-u*.28,cy-u*.5,u*.22);sp(cx+u*.62,cy-u*.12,u*.12);x.restore()}
+/* single gem cells (not tetromino shapes) falling, as in the game */
+function cell(x,px,py,s,col,a=1){x.save();x.globalAlpha=a;const r=s*.16;x.beginPath();x.roundRect(px,py,s,s,r);x.clip();
+  const g=x.createLinearGradient(px,py,px+s,py+s);g.addColorStop(0,'#fff');g.addColorStop(.3,col);g.addColorStop(1,'#130d3a');x.fillStyle=g;x.fillRect(px,py,s,s);
+  const b=s*.22;x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.moveTo(px,py);x.lineTo(px+s,py);x.lineTo(px+s-b,py+b);x.lineTo(px+b,py+b);x.closePath();x.fill();
+  x.fillStyle='rgba(0,0,0,.3)';x.beginPath();x.moveTo(px,py+s);x.lineTo(px+b,py+s-b);x.lineTo(px+s-b,py+s-b);x.lineTo(px+s,py+s);x.closePath();x.fill();x.restore()}
+function logo(x,cx,cy,size){x.save();x.font=`800 ${size}px Unbounded`;x.textAlign='center';x.textBaseline='middle';
+  const w=x.measureText('PRISMFALL').width,g=x.createLinearGradient(cx-w/2,0,cx+w/2,0);g.addColorStop(0,'#45e6ff');g.addColorStop(.45,'#b46bff');g.addColorStop(.7,'#ff4fb8');g.addColorStop(1,'#ffd84a');
+  x.shadowColor='rgba(180,107,255,.8)';x.shadowBlur=size*.4;x.fillStyle=g;x.fillText('PRISMFALL',cx,cy);x.restore()}
+
+async function draw(kind){await document.fonts.load('800 40px Unbounded');await document.fonts.load('600 20px Outfit');
+  const W={icon:1024,fg:1024,bg:1024,splash:2732,feature:1024}[kind],H=kind==='feature'?500:W,c=document.getElementById('c');c.width=W;c.height=H;const x=c.getContext('2d');
+  if(kind==='icon'){sky(x,W,H);gem(x,W*.5,H*.5,W*.3,true)}
+  if(kind==='bg'){sky(x,W,H,true)}
+  if(kind==='fg'){gem(x,W*.5,H*.5,W*.2,false)}
+  if(kind==='splash'){sky(x,W,H);gem(x,W*.5,H*.43,W*.13,true);logo(x,W*.5,H*.66,W*.075)}
+  if(kind==='feature'){sky(x,W,H);gem(x,W*.2,H*.47,150,true,1.25);logo(x,W*.64,H*.42,76);
+    x.font='600 30px Outfit';x.fillStyle='#dad6ff';x.textAlign='center';x.fillText('90 levels · 15 worlds · one impossible summit',W*.64,H*.62);
+    [[.88,.08,0],[.95,.2,2],[.42,.1,1],[.5,.86,3],[.78,.84,4],[.96,.7,7],[.36,.78,5]].forEach(([a,b,ci],i)=>cell(x,W*a-20,H*b-20,40,JEWEL[ci],.85))}
+  return c.toDataURL('image/png')}
+window.draw=draw;
+</script></body></html>

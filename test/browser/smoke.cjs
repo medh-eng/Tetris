@@ -15,13 +15,15 @@ const ok = m => console.log('ok -', m);
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
+    const remote = [];
+    page.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) remote.push(r.url()); });
     page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_|net::/.test(m.text())) errors.push(m.text()); });
     await page.goto(url);
     await page.waitForTimeout(300);
     const t = `[${vp.name}]`;
 
     const modes = await page.$$eval('#modes .mc', b => b.length);
-    modes === 6 ? ok(`${t} menu lists 6 modes`) : fail(`${t} menu has ${modes} modes`);
+    modes === 7 ? ok(`${t} menu lists 7 modes`) : fail(`${t} menu has ${modes} modes`);
 
     await page.click('.mc[data-m="marathon"]');
     if (await page.isVisible('#ovHow')) await page.click('#bHowOk');
@@ -160,7 +162,7 @@ const ok = m => console.log('ok -', m);
     await page.evaluate(() => { cfg.reach = 49; cfg.intro = []; persist(); });
     await page.click('.mc[data-m="marathon"]');
     const wp = await page.$$eval('#worlds .wc', b => b.map(x => x.disabled));
-    wp.length === 10 && wp.filter(d => !d).length === 9 ? ok(`${t} world picker: 9 of 10 worlds open at level 49`) : fail(`${t} picker ${JSON.stringify(wp)}`);
+    wp.length === 15 && wp.filter(d => !d).length === 9 ? ok(`${t} world picker: 9 of 15 worlds open at level 49`) : fail(`${t} picker ${JSON.stringify(wp)}`);
     await page.waitForTimeout(400); await shot('worlds');
     await page.click('.wc[data-w="7"]');
     (await page.isVisible('#ovIntro')) && /Magma/.test(await page.textContent('#introT')) ? ok(`${t} picking Magma shows its intro`) : fail(`${t} no Magma intro`);
@@ -174,6 +176,58 @@ const ok = m => console.log('ok -', m);
     await page.click('#bAgain');
     await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
     (await page.evaluate(() => G.level)) === 43 ? ok(`${t} Play again keeps the chosen world`) : fail(`${t} replay level wrong`);
+
+    /* ---------- levels 61-90 ---------- */
+    const toMenu = async () => {
+      const s0 = await page.evaluate(() => state);
+      if (s0 === 'play') { await page.keyboard.press('KeyP'); await page.click('#bQuit'); }
+      else if (s0 === 'over') { await page.waitForSelector('#ovEnd.show'); await page.click('#bMenu2'); }
+      else await page.evaluate(() => { state = 'menu'; G = null; menu(); });
+    };
+    await toMenu();
+    (await page.$eval('.mc[data-m="apex"]', b => b.classList.contains('locked'))) ? ok(`${t} Apex is locked before level 61`) : fail(`${t} Apex not locked`);
+    await page.click('.mc[data-m="apex"]');
+    (await page.evaluate(() => state)) === 'menu' ? ok(`${t} tapping locked Apex does nothing`) : fail(`${t} locked Apex started`);
+    await page.goto(url + '?unlock'); await page.waitForTimeout(300);
+    await page.click('.mc[data-m="apex"]');
+    /Tremor/.test(await page.textContent('#introT')) ? ok(`${t} Apex opens with the Tremor intro`) : fail(`${t} no Tremor intro`);
+    await page.click('#bIntroOk');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    (await page.evaluate(() => G.level)) === 61 ? ok(`${t} Apex starts at level 61`) : fail(`${t} apex level`);
+
+    /* only columns 0-2 and 7-9 are checked: the next piece (which drops instantly) can land in 3-6 */
+    const edges = r => r.slice(0, 3) + '|' + r.slice(7);
+    await dropI(['.#.##.....', '.#.#.#.#..'], 'G.sinceTremor = 8; G.tremorDir = -1');
+    const qk = await page.evaluate(() => ({ q: G.quakes, row: G.b[PF.ROWS - 2].map(c => c ? 1 : 0).join('') }));
+    qk.q === 1 && edges(qk.row) === '101|010' ? ok(`${t} quake shoves the stack left (${qk.row})`) : fail(`${t} quake ${JSON.stringify(qk)}`);
+    await page.evaluate(() => { G.level = 67; G.lines = 60; hud(); });
+    await dropI(['##........'], 'G.sinceMirror = 9');
+    const mr = await page.evaluate(() => ({ f: G.flips, row: G.b[PF.ROWS - 1].map(c => c ? 1 : 0).join('') }));
+    mr.f === 1 && edges(mr.row) === '100|011' ? ok(`${t} mirror flips the well (${mr.row})`) : fail(`${t} mirror ${JSON.stringify(mr)}`);
+    await page.evaluate(() => { G.level = 73; G.lines = 120; G.hold = null; G.canHold = true; hud(); drawSide(); });
+    await page.keyboard.press('KeyC');
+    const hd = await page.evaluate(() => ({ hold: G.hold, sealed: $('#holdCard').classList.contains('sealed'), pv: feat().preview }));
+    !hd.hold && hd.sealed && hd.pv === 1 ? ok(`${t} Blackout seals Hold and shows 1 next piece`) : fail(`${t} blackout ${JSON.stringify(hd)}`);
+    await page.evaluate(() => { G.level = 85; G.lines = 240; G.charge = 100; G.prismT = 0; hud(); });
+    await page.keyboard.press('KeyE');
+    const np = await page.evaluate(() => ({ p: G.prismT, lbl: $('#prismLbl').textContent }));
+    np.p === 0 && np.lbl === 'Sealed' ? ok(`${t} Event Horizon seals Prism Time`) : fail(`${t} prism ${JSON.stringify(np)}`);
+    await page.evaluate(() => { G.level = 88; G.lines = 270; hud(); G.b = PF.emptyBoard(); for (let r = 14; r < 22; r++) for (let c = 0; c < 9; c++) if ((r * 3 + c) % 4) G.b[r][c] = { c: c % 7, g: false, at: -9 }; G.b[16][4] = { c: 2, g: false, p: 3 }; G.sinceTremor = 6; G.sinceMirror = 10; });
+    await page.waitForTimeout(400);
+    await shot('zenith');
+    await dropI(['#########.'], 'G.lines = 299');
+    await page.waitForSelector('#ovEnd.show', { timeout: 5000 }).catch(() => {});
+    const win = await page.evaluate(() => ({ t: $('#endT').textContent, won: $('#ovEnd .panel').classList.contains('won'), wins: cfg.wins }));
+    win.t === 'Zenith conquered' && win.won && win.wins === 1 ? ok(`${t} clearing level 90 wins the game`) : fail(`${t} victory ${JSON.stringify(win)}`);
+    await page.waitForTimeout(400); await shot('victory');
+
+    await page.click('#bMenu2');
+    await page.click('#mVib');
+    (await page.evaluate(() => cfg.haptics)) === 0 && /off/.test(await page.textContent('#mVib')) ? ok(`${t} vibration can be turned off`) : fail(`${t} vibration toggle`);
+    await page.click('#bAbout');
+    /collects no personal data/.test(await page.textContent('#ovAbout')) ? ok(`${t} About shows the privacy note (${await page.textContent('#ver')})`) : fail(`${t} about`);
+    await page.click('#bAboutOk');
+    remote.length ? fail(`${t} network requests: ${remote.slice(0, 3).join(' ')}`) : ok(`${t} no network requests (fonts are local)`);
     errors.length ? fail(`${t} page errors: ${errors.join(' | ')}`) : ok(`${t} no JavaScript errors`);
     await ctx.close();
   }
