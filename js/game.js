@@ -74,11 +74,37 @@ function finishClear(){const {rows,cool}=G.clearing;G.clearing=null;
  if(lv>G.level){const w0=worldOf(G.level);G.level=lv;reach();const w=worldOf(lv),newW=adv()&&w!==w0;if(newW&&needsIntro(w))intro=w;
   setTimeout(()=>{banner(newW?`World ${w+1}: ${WORLDS[w][1]}`:lv===MAXLV&&adv()?'Final level!':'Level '+lv);sfx('level');if(newW)setTimeout(()=>banner(WORLDS[w][2]),1300)},G.lines%10<4?500:0);music('game')}
  if(G.mode==='sprint'&&G.lines>=PF.SPRINT_LINES){end('Sprint complete');return}
- checkDanger();hud();if(settle())return;if(spawn()&&intro>=0)worldIntro(intro,()=>{show('');state='play';last=performance.now()})}
+ checkDanger();hud();liveUnlocks();if(settle())return;if(spawn()&&intro>=0)worldIntro(intro,()=>{show('');state='play';last=performance.now()})}
 function checkDanger(){const d=PF.inDanger(G.b);if(d!==G.danger){G.danger=d;document.body.classList.toggle('danger',d);music('game')}}
 function prismGo(){if(state!=='play'||!G||G.charge<100||G.prismT>0)return;G.prismT=PRISM_T;G.charge=0;document.body.classList.add('ptime');banner('Prism Time ×2');sfx('prism');
  if(AU.c){AU.lp.frequency.setTargetAtTime(1100,AU.c.currentTime,.15);if(MUS.src)MUS.src.s.playbackRate.setTargetAtTime(.85,AU.c.currentTime,.2)}hud()}
 function prismEnd(){document.body.classList.remove('ptime');if(AU.c){AU.lp.frequency.setTargetAtTime(18000,AU.c.currentTime,.3);if(MUS.src)MUS.src.s.playbackRate.setTargetAtTime(1,AU.c.currentTime,.3)}hud()}
+
+/* =================== GEM SKINS AND LIFETIME STATS =================== */
+const gameStats=g=>({mode:g.mode,lines:g.lines,bursts:g.bursts,gems:g.gems,stones:g.stones,level:g.level,maxCombo:Math.max(0,g.maxCombo)});
+const todayStreak=()=>PF.liveStreak(cfg.streak,PF.dateKey());
+/* everything the unlock rules look at; pass a game to see the numbers as if it had ended now */
+function profile(g){const date=PF.dateKey(),gs=g&&gameStats(g);
+ return{stats:gs?PF.addStats(cfg.stats,gs):cfg.stats,seasons:gs?PF.addSeasonStats(cfg.seasons,date,gs):cfg.seasons,streak:todayStreak(),date}}
+/* Adds any skin earned to cfg.unlocked. Returns the ids that are new. */
+function syncUnlocks(){const p=profile(),got=PF.SKINS.filter(k=>!owned(k.id)&&PF.skinUnlocked(k,p)).map(k=>k.id);cfg.unlocked.push(...got);return got}
+/* Adds the finished (or quit) game to lifetime and festive-season stats, once. Returns newly unlocked skin ids. */
+function record(){if(!G||G.recorded||!G.lines&&!G.score)return[];G.recorded=true;const gs=gameStats(G);
+ cfg.stats=PF.addStats(cfg.stats,gs);cfg.seasons=PF.addSeasonStats(cfg.seasons,PF.dateKey(),gs);const got=syncUnlocks();persist();return got}
+/* Mid-game: a banner the moment a skin is earned (it is saved when the game ends). */
+function liveUnlocks(){const p=profile(G);G.told=G.told||[];
+ PF.SKINS.forEach(k=>{if(!owned(k.id)&&!G.told.includes(k.id)&&PF.skinUnlocked(k,p)){G.told.push(k.id);setTimeout(()=>{banner(k.name+' skin unlocked!');sfx('gem')},1700)}})}
+function useSkin(id){if(!owned(id))return;setSkin(id);persist();buildSprites();drawSide()}
+const PREV={};
+function skinMenu(){const box=$('#skins'),p=profile();box.innerHTML='';
+ PF.SKINS.forEach(k=>{const own=owned(k.id),pr=PF.skinProgress(k,p),b=document.createElement('button');
+  b.className='sk'+(own?'':' lock')+(SKIN.id===k.id?' on':'')+(k.season?' fest':'');b.dataset.s=k.id;b.setAttribute('aria-label',k.name+(own?'':' (locked: '+k.how+')'));
+  if(k.season&&!own)b.insertAdjacentHTML('beforeend',`<span class="tag">${pr.open?'Until '+k.season.until:'Opens '+k.season.opens}</span>`);
+  b.appendChild(PREV[k.id]=PREV[k.id]||skinPreview(k,18));
+  b.insertAdjacentHTML('beforeend',`<b>${k.name}</b>`+(own?`<small>${SKIN.id===k.id?'Equipped':'Tap to use'}</small>`:!pr.open?`<small>${k.how}</small>`:
+   `<small>${k.how}</small><span class="bar"><i style="width:${Math.round(pr.have/pr.need*100)}%"></i></span><small>${pr.have.toLocaleString()} / ${pr.need.toLocaleString()}</small>`));
+  box.appendChild(b)})}
+$('#skins').addEventListener('click',e=>{const b=e.target.closest('.sk');if(!b||!owned(b.dataset.s))return;ac();sfx('click');useSkin(b.dataset.s);skinMenu()});
 
 /* =================== LOOP =================== */
 const held={left:0,right:0,soft:0};let dasDir=0,dasT=0,arrT=0;
@@ -104,8 +130,8 @@ function dailyCard(){const d=PF.dailyRules(PF.dateKey()),today=cfg.daily.key===d
  return`<button class="mc daily" data-m="daily"><span><b>Daily #${d.day} · ${d.twist.name}</b><small>${d.twist.desc}. Same pieces for everyone today, 2 minutes.</small></span><em>${today&&cfg.daily.best?cfg.daily.best.toLocaleString():'New'}${st?`<small>${st}-day streak</small>`:''}</em></button>`}
 function menu(){state=G&&state!=='over'&&G.cur?'pause':'menu';if(state==='menu')delete document.body.dataset.world;
  $('#modes').innerHTML=MODES.map(([k,n,d])=>{if(k==='daily')return dailyCard();const b=cfg.best[k];return`<button class="mc" data-m="${k}"><span><b>${n}</b><small>${d}</small></span><em>${b?(k==='sprint'?fmtT(b):b.toLocaleString()):''}</em></button>`}).join('');
- $('#bResume').hidden=state!=='pause';show('ovMenu');music('menu')}
-function start(mode,from){ac();sfx('click');newGame(mode,from);document.body.classList.remove('ptime','danger');show('');state='count';held.left=held.right=held.soft=0;dasDir=0;
+ $('#bResume').hidden=state!=='pause';skinMenu();show('ovMenu');music('menu')}
+function start(mode,from){ac();sfx('click');if(G&&state!=='over')record();newGame(mode,from);document.body.classList.remove('ptime','danger');show('');state='count';held.left=held.right=held.soft=0;dasDir=0;
  const w=adv()?worldOf(G.level):-1,go=()=>{show('');countdown()},intro=()=>w>=0&&needsIntro(w)?worldIntro(w,go):go();
  if(!cfg.seen){cfg.seen=1;persist();show('ovHow');$('#bHowOk').onclick=intro;return}intro()}
 /* World intro card: shown the first time a player reaches each world from 6 (Shardstorm) on. */
@@ -136,7 +162,9 @@ function end(title){state='over';G.cur=null;document.body.classList.remove('ptim
   cfg.daily.plays++;if(G.score>cfg.daily.best){cfg.daily.best=G.score;nb=G.score>0}cfg.streak=PF.updateStreak(cfg.streak,d.key);
   title=`Daily #${d.day}: ${title}`;res=[['Lines',G.lines],['Today best',cfg.daily.best.toLocaleString()],['Streak',cfg.streak.n+(cfg.streak.n===1?' day':' days')]]}
  else{big=G.score.toLocaleString();if(G.score>(cfg.best[G.mode]||0)){cfg.best[G.mode]=G.score;nb=G.score>0}res=[['Lines',G.lines],['Level',G.level],['Best',cfg.best[G.mode].toLocaleString()]]}
- res.push(['Prism Bursts',G.bursts],G.level>30&&adv()?['Nova rows',G.novas]:['Max combo',Math.max(0,G.maxCombo)],G.level>=49&&adv()?['Pulsars defused',G.defused]:G.level>=43&&adv()?['Magma cooled',G.cooled]:adv()||G.daily&&G.daily.twist.rise?['Stones',G.stones]:['Gems',G.gems]);persist();
+ res.push(['Prism Bursts',G.bursts],G.level>30&&adv()?['Nova rows',G.novas]:['Max combo',Math.max(0,G.maxCombo)],G.level>=49&&adv()?['Pulsars defused',G.defused]:G.level>=43&&adv()?['Magma cooled',G.cooled]:adv()||G.daily&&G.daily.twist.rise?['Stones',G.stones]:['Gems',G.gems]);
+ const got=record();persist();
+ const us=$('#endSkin');us.hidden=!got.length;us.innerHTML=got.map(id=>{const k=PF.skinById(id);return`<div><span><small>New gem skin</small><b>${k.name}</b></span><button class="btn" data-s="${id}">Use it</button></div>`}).join('');
  $('#endT').textContent=title;$('#endBig').textContent=big;$('#endNew').hidden=!nb;$('#endRes').innerHTML=res.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('');
  stopMusic();sfx(nb?'record':'over');setTimeout(()=>{show('ovEnd')},RM?0:700)}
 
@@ -165,13 +193,15 @@ $('#modes').addEventListener('click',e=>{const b=e.target.closest('.mc');if(!b)r
 $('#worlds').addEventListener('click',e=>{const b=e.target.closest('.wc');if(b&&!b.disabled)start('marathon',WORLDS[+b.dataset.w][0])});
 $('#bWorldBack').onclick=()=>{sfx('click');menu()};
 $('#bResume').onclick=()=>{sfx('click');resume()};$('#bHow').onclick=()=>{show('ovHow');$('#bHowOk').onclick=menu};
-$('#bCont').onclick=resume;$('#bRestart').onclick=()=>start(G.mode,G.startLv);$('#bQuit').onclick=()=>{state='menu';G=null;menu()};
+$('#bCont').onclick=resume;$('#bRestart').onclick=()=>start(G.mode,G.startLv);$('#bQuit').onclick=()=>{record();state='menu';G=null;menu()};
 $('#bAgain').onclick=()=>start(G.mode,G.startLv);$('#bMenu2').onclick=()=>{state='menu';menu()};
 $('#bCopy').onclick=e=>{const t=G.mode==='daily'?`PRISMFALL Daily #${G.daily.day} (${G.daily.twist.name}): ${$('#endBig').textContent} · ${G.lines} lines · ${G.bursts} Prism Bursts · ${cfg.streak.n}-day streak`:`PRISMFALL ${MODES.find(m=>m[0]===G.mode)[1]}: ${$('#endBig').textContent} (${G.lines} lines, ${G.bursts} Prism Bursts)`;navigator.clipboard.writeText(t).then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy failed');setTimeout(()=>e.target.textContent='Copy result',1600)};
+$('#endSkin').addEventListener('click',e=>{const b=e.target.closest('button[data-s]');if(!b)return;sfx('click');useSkin(b.dataset.s);b.textContent='Equipped';b.disabled=true});
 addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 
 /* =================== BOOT =================== */
 if(matchMedia('(pointer: coarse)').matches)document.body.classList.add('touch');
 addEventListener('resize',layout);
+if(syncUnlocks().length)persist();
 syncSound();layout();menu();requestAnimationFrame(frame);
 document.addEventListener('pointerdown',()=>{if(ac()&&state==='menu'&&!MUS.cur)music('menu')},{once:true});

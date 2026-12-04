@@ -372,6 +372,79 @@
   /* Streak as it stands today: it breaks if yesterday was missed. */
   const liveStreak = (streak, key) => (streak && (streak.last === key || streak.last === prevKey(key)) ? streak.n : 0);
 
+  /* ---------- gem skins and lifetime stats ---------- */
+  /* Lifetime stats saved on the device. Added to at the end of each game (or when a game is quit). */
+  const emptyStats = () => ({ games: 0, lines: 0, bursts: 0, gems: 0, stones: 0, maxLevel: 0, bestCombo: 0 });
+  /* g: { mode, lines, bursts, gems, stones, level, maxCombo }. maxLevel only counts worlds modes. */
+  function addStats(stats, g) {
+    const s = { ...emptyStats(), ...(stats || {}) };
+    return {
+      games: s.games + 1, lines: s.lines + (g.lines || 0), bursts: s.bursts + (g.bursts || 0),
+      gems: s.gems + (g.gems || 0), stones: s.stones + (g.stones || 0),
+      maxLevel: hasWorlds(g.mode) ? Math.max(s.maxLevel, g.level || 0) : s.maxLevel,
+      bestCombo: Math.max(s.bestCombo, g.maxCombo || 0)
+    };
+  }
+  /* 14 colours: I O T S Z J L, 7 stone, 8-12 shards P U V T5 W, 13 magma. style = how render.js draws a block.
+     need: [stat, amount] to unlock ('streak' = Daily streak in days), or null = free.
+     season: festive skins can only be earned between from and to (MM-DD, may wrap past New Year),
+     counting only what is played in that window. Once earned a skin is kept for good. */
+  const SKINS = [
+    { id: 'crystal', name: 'Crystal', style: 'crystal', need: null, how: 'Ready from the start',
+      colors: ['#45e6ff', '#ffd84a', '#b46bff', '#3cf08c', '#ff3b5c', '#3d6bff', '#ff8a1f', '#6e7391', '#ff6ad5', '#e8ecff', '#b6ff3b', '#1fe0c4', '#e0915a', '#ff5a1f'] },
+    { id: 'xmas', name: 'Christmas Frost', style: 'xmas', need: ['lines', 40], how: 'Clear 40 lines in December',
+      season: { id: 'xmas', from: '12-01', to: '12-31', opens: '1 Dec', until: '31 Dec' },
+      colors: ['#6fd6ff', '#ffd23f', '#e0284f', '#1fae5b', '#c8102e', '#2a6fdb', '#f28c28', '#7a8a99', '#ff7eb6', '#eef4ff', '#9be15d', '#22c3a6', '#c98b4f', '#ff5a1f'] },
+    { id: 'newyear', name: 'New Year Gold', style: 'newyear', need: ['bursts', 1], how: 'Score a Prism Burst, 26 Dec to 10 Jan',
+      season: { id: 'newyear', from: '12-26', to: '01-10', opens: '26 Dec', until: '10 Jan' },
+      colors: ['#5ee7ff', '#ffd700', '#c77dff', '#4dffa6', '#ff4d8d', '#4d7cff', '#ffa94d', '#6b6f8a', '#ff8ad8', '#fff4d6', '#c6ff4d', '#33e6cc', '#e6a86b', '#ff5a1f'] },
+    { id: 'neon', name: 'Neon', style: 'neon', need: ['lines', 100], how: 'Clear 100 lines',
+      colors: ['#00f0ff', '#fff200', '#ff00e6', '#39ff14', '#ff2a55', '#4d6bff', '#ff8c00', '#5b5f80', '#ff6ec7', '#e6f0ff', '#c8ff00', '#00ffc8', '#ffa860', '#ff5a1f'] },
+    { id: 'festival', name: 'Diwali Lights', style: 'festival', need: ['streak', 3], how: 'Play the Daily 3 days in a row',
+      colors: ['#00b3b3', '#ffb300', '#ff2e93', '#5cc23a', '#e8173c', '#2f55e0', '#ff6a00', '#7a6250', '#c23bd4', '#f5e6c8', '#9acd32', '#0f9d8a', '#b5651d', '#ff5a1f'] },
+    { id: 'marble', name: 'Marble', style: 'marble', need: ['bursts', 10], how: 'Score 10 Prism Bursts',
+      colors: ['#7fb8c9', '#d8b65c', '#9b86c2', '#6fae8a', '#c06a6a', '#6a82c0', '#cf8f5a', '#8a8a92', '#d48fb4', '#e4e0d8', '#a8c46a', '#5fb3a6', '#b8875e', '#ff5a1f'] },
+    { id: 'supernova', name: 'Supernova', style: 'supernova', need: ['maxLevel', 25], how: 'Reach level 25 in Marathon, Master or Ascent',
+      colors: ['#7df9ff', '#fff6a0', '#d18cff', '#8dffb5', '#ff7b9c', '#8aa0ff', '#ffb36b', '#4a4060', '#ff9ee6', '#f0f4ff', '#d6ff7a', '#66ffe0', '#f0b48a', '#ff5a1f'] }
+  ];
+  const skinById = id => SKINS.find(s => s.id === id) || SKINS[0];
+  /* The season window that contains date (YYYY-MM-DD), as a key like 'xmas-2026', or null when out of season.
+     A window that wraps past New Year is keyed by the year it started. */
+  function seasonKey(season, date) {
+    if (!season) return null;
+    const y = +date.slice(0, 4), md = date.slice(5);
+    if (season.from <= season.to) return md >= season.from && md <= season.to ? season.id + '-' + y : null;
+    if (md >= season.from) return season.id + '-' + y;
+    if (md <= season.to) return season.id + '-' + (y - 1);
+    return null;
+  }
+  /* Adds a game to the running totals of every festive season open on date. Returns a new object. */
+  function addSeasonStats(seasons, date, g) {
+    const out = { ...(seasons || {}) };
+    for (const k of SKINS) {
+      const key = seasonKey(k.season, date);
+      if (key) out[key] = addStats(out[key], g);
+    }
+    return out;
+  }
+  /* Progress toward a skin. p = { stats, streak, seasons, date }.
+     Returns { have, need, done, open }; open = false for a festive skin out of season. */
+  function skinProgress(skin, p = {}) {
+    if (!skin.need) return { have: 1, need: 1, done: true, open: true };
+    const [k, n] = skin.need;
+    let src = p.stats, open = true;
+    if (skin.season) {
+      const key = seasonKey(skin.season, p.date || '1970-01-01');
+      open = !!key; src = key && p.seasons ? p.seasons[key] : null;
+    }
+    const s = { ...emptyStats(), ...(src || {}) };
+    const have = k === 'streak' ? p.streak || 0 : open ? s[k] || 0 : 0;
+    return { have: Math.min(have, n), need: n, done: open && have >= n, open };
+  }
+  const skinUnlocked = (skin, p) => skinProgress(skin, p).done;
+  /* Ids of skins earned with profile `after` that were still locked with `before`. */
+  const newUnlocks = (before, after) => SKINS.filter(k => !skinUnlocked(k, before) && skinUnlocked(k, after)).map(k => k.id);
+
   /* ---------- misc ---------- */
   const fmtTime = s => {
     const m = Math.floor(s / 60), x = (s % 60).toFixed(s < 600 ? 2 : 1);
@@ -398,6 +471,7 @@
     scoreClear, chargeAfterClear, coolPoints, perfectClearBonus, softDropPoints, hardDropPoints,
     startLevel, hasWorlds, levelFor, worldOf, lockDelay, riseEvery, features, unlockedWorlds, gravity,
     riseRow, riseStone, riseMagma, coolMagma, magmaCount, tickPulsars, eruptPulsars, minFuse, fmtTime, seeded,
-    DAILY_EPOCH, TWISTS, dateKey, dayNumber, prevKey, dailySeed, dailyRules, updateStreak, liveStreak
+    DAILY_EPOCH, TWISTS, dateKey, dayNumber, prevKey, dailySeed, dailyRules, updateStreak, liveStreak,
+    emptyStats, addStats, SKINS, skinById, seasonKey, addSeasonStats, skinProgress, skinUnlocked, newUnlocks
   };
 });

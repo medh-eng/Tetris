@@ -1,6 +1,6 @@
 {
   "name": "prismfall",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "PRISMFALL — a falling-gems puzzle game in a crystal well",
   "scripts": {

@@ -4,16 +4,20 @@ const $=s=>document.querySelector(s);
 const {COLS,ROWS,HID,SHAPES,MODES,WORLDS,MAXLV,PRISM_T}=PF;
 const fmtT=PF.fmtTime;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-/* gem colours: I O T S Z J L, 7 = obsidian stone, 8-12 = shards P U V T5 W (rose quartz, pearl,
-   peridot, tourmaline, copper), 13 = magma */
-const GEM=['#45e6ff','#ffd84a','#b46bff','#3cf08c','#ff3b5c','#3d6bff','#ff8a1f','#6e7391',
- '#ff6ad5','#e8ecff','#b6ff3b','#1fe0c4','#e0915a','#ff5a1f'];
+/* gem colours of the equipped skin: I O T S Z J L, 7 = obsidian stone, 8-12 = shards P U V T5 W, 13 = magma.
+   Set by setSkin() from core.js SKINS */
+let GEM=PF.SKINS[0].colors.slice(),SKIN=PF.SKINS[0];
 /* input repeat and timings (seconds) */
 const DAS=.15,ARR=.04,CLEAR_T=.34;
 
-let cfg={music:1,sfx:1,best:{marathon:0,master:0,ascent:0,ultra:0,sprint:0},seen:0,daily:{key:'',best:0,plays:0},streak:{last:'',n:0},reach:1,intro:[]};
+let cfg={music:1,sfx:1,best:{marathon:0,master:0,ascent:0,ultra:0,sprint:0},seen:0,daily:{key:'',best:0,plays:0},streak:{last:'',n:0},reach:1,intro:[],skin:'crystal',unlocked:['crystal'],stats:PF.emptyStats(),seasons:{}};
 const timed=m=>m==='ultra'||m==='daily'; /* two-minute score attack modes */
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('prismfall1')||'{}'))}catch(e){}
+cfg.stats={...PF.emptyStats(),...cfg.stats};if(!Array.isArray(cfg.unlocked))cfg.unlocked=['crystal'];if(!cfg.seasons||typeof cfg.seasons!=='object')cfg.seasons={};
+/* a skin stays unlocked once earned, even after its season ends or a Daily streak breaks */
+const owned=id=>cfg.unlocked.includes(id);
+function setSkin(id){SKIN=PF.skinById(owned(id)?id:'crystal');GEM=SKIN.colors.slice();cfg.skin=SKIN.id}
+setSkin(cfg.skin);
 const persist=()=>{try{localStorage.setItem('prismfall1',JSON.stringify(cfg))}catch(e){}};
 
 /* G = the running game (null in the menu); state = 'menu' | 'count' | 'play' | 'pause' | 'over' */

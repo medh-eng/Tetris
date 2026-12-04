@@ -2,27 +2,102 @@
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(h,w,k)=>{const a=hex(h);return`rgb(${a.map(v=>Math.round(v+(w-v)*k)).join(',')})`};
 let SPR=[],SPRG=[],SPRN=[],SPRU=[],dpr=1;
-/* mark: 1 gem diamond, 2 nova star, 3 pulsar ring. cut: shard pieces get an extra facet pattern */
-function sprite(col,s,mark,cut){const gem=mark===1;const c=document.createElement('canvas');c.width=c.height=Math.ceil(s*dpr);const x=c.getContext('2d');x.scale(dpr,dpr);
- const p=Math.max(1,s*.05),r=s*.16,b=s*.22;x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
- let g=x.createLinearGradient(0,0,s,s);g.addColorStop(0,mix(col,255,.45));g.addColorStop(.5,col);g.addColorStop(1,mix(col,0,.45));x.fillStyle=g;x.fillRect(0,0,s,s);
- const poly=(pts,f)=>{x.beginPath();pts.forEach(([a,c],i)=>i?x.lineTo(a,c):x.moveTo(a,c));x.closePath();x.fillStyle=f;x.fill()};
- poly([[0,0],[s,0],[s-b,b],[b,b]],'rgba(255,255,255,.42)');poly([[0,0],[b,b],[b,s-b],[0,s]],'rgba(255,255,255,.2)');
- poly([[s,0],[s,s],[s-b,s-b],[s-b,b]],'rgba(0,0,0,.2)');poly([[0,s],[b,s-b],[s-b,s-b],[s,s]],'rgba(0,0,0,.34)');
- g=x.createLinearGradient(b,b,s-b,s-b);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(.6,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(b,b,s-2*b,s-2*b);
- x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=Math.max(1,s*.04);x.beginPath();x.moveTo(b*.6,b*1.5);x.lineTo(b*1.5,b*.6);x.stroke();
- if(gem){const m=s/2,q=s*.2;x.fillStyle='#fff';x.shadowColor='#fff';x.shadowBlur=s*.3;x.beginPath();x.moveTo(m,m-q);x.lineTo(m+q*.8,m);x.lineTo(m,m+q);x.lineTo(m-q*.8,m);x.closePath();x.fill();
-  x.shadowBlur=0;x.fillStyle=col;x.beginPath();x.moveTo(m,m-q*.45);x.lineTo(m+q*.35,m);x.lineTo(m,m+q*.45);x.lineTo(m-q*.35,m);x.closePath();x.fill()}
- if(cut){const m=s/2;x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=Math.max(1,s*.045);x.beginPath();x.moveTo(m,b);x.lineTo(s-b,m);x.lineTo(m,s-b);x.lineTo(b,m);x.closePath();x.stroke();
+const mixh=(h,w,k)=>'#'+hex(h).map(v=>Math.round(v+(w-v)*k).toString(16).padStart(2,'0')).join('');
+const rgba=(h,a)=>`rgba(${hex(h).join(',')},${a})`;
+/* One block sprite. style comes from the equipped skin (core.js SKINS) and paints the block and its gem mark.
+   mark: 1 gem, 2 nova star, 3 pulsar ring. cut: shard pieces get an extra facet pattern.
+   Nova, pulsar and shard marks are gameplay signals, so they look the same in every skin. */
+function sprite(col,s,mark,cut,style='crystal',idx=0){const c=document.createElement('canvas');c.width=c.height=Math.ceil(s*dpr);const x=c.getContext('2d');x.scale(dpr,dpr);
+ (PAINT[style]||PAINT.crystal)(x,col,s,mark===1,idx);const m=s/2,b=s*.22;
+ if(cut){x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=Math.max(1,s*.045);x.beginPath();x.moveTo(m,b);x.lineTo(s-b,m);x.lineTo(m,s-b);x.lineTo(b,m);x.closePath();x.stroke();
   x.strokeStyle='rgba(255,255,255,.25)';x.beginPath();x.moveTo(b,b);x.lineTo(s-b,s-b);x.moveTo(s-b,b);x.lineTo(b,s-b);x.stroke()}
- if(mark===2){const m=s/2,R=s*.36,r2=s*.1;x.fillStyle='#fff';x.shadowColor='#fff';x.shadowBlur=s*.45;x.beginPath();
+ if(mark===2){const R=s*.36,r2=s*.1;x.fillStyle='#fff';x.shadowColor='#fff';x.shadowBlur=s*.45;x.beginPath();
   for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,rr=i%2?r2:R;x.lineTo(m+Math.cos(a)*rr,m+Math.sin(a)*rr)}x.closePath();x.fill();x.shadowBlur=0}
- if(mark===3){const m=s/2;x.fillStyle='rgba(10,8,30,.55)';x.beginPath();x.arc(m,m,s*.3,0,6.28);x.fill();
+ if(mark===3){x.fillStyle='rgba(10,8,30,.55)';x.beginPath();x.arc(m,m,s*.3,0,6.28);x.fill();
   x.strokeStyle='#fff';x.shadowColor='#ff4fb8';x.shadowBlur=s*.35;x.lineWidth=Math.max(1.2,s*.07);x.beginPath();x.arc(m,m,s*.3,0,6.28);x.stroke();x.shadowBlur=0}
- x.restore();x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=1;x.beginPath();x.roundRect(p+.5,p+.5,s-2*p-1,s-2*p-1,r);x.stroke();return c}
+ return c}
+const poly=(x,pts,f)=>{x.beginPath();pts.forEach(([a,c],i)=>i?x.lineTo(a,c):x.moveTo(a,c));x.closePath();x.fillStyle=f;x.fill()};
+const diamond=(x,m,q,f)=>poly(x,[[m,m-q],[m+q*.8,m],[m,m+q],[m-q*.8,m]],f);
+const PAINT={
+ /* faceted cut jewel (the original look) */
+ crystal(x,col,s,gem){const p=Math.max(1,s*.05),r=s*.16,b=s*.22;x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  let g=x.createLinearGradient(0,0,s,s);g.addColorStop(0,mix(col,255,.45));g.addColorStop(.5,col);g.addColorStop(1,mix(col,0,.45));x.fillStyle=g;x.fillRect(0,0,s,s);
+  poly(x,[[0,0],[s,0],[s-b,b],[b,b]],'rgba(255,255,255,.42)');poly(x,[[0,0],[b,b],[b,s-b],[0,s]],'rgba(255,255,255,.2)');
+  poly(x,[[s,0],[s,s],[s-b,s-b],[s-b,b]],'rgba(0,0,0,.2)');poly(x,[[0,s],[b,s-b],[s-b,s-b],[s,s]],'rgba(0,0,0,.34)');
+  g=x.createLinearGradient(b,b,s-b,s-b);g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(.6,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(b,b,s-2*b,s-2*b);
+  x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=Math.max(1,s*.04);x.beginPath();x.moveTo(b*.6,b*1.5);x.lineTo(b*1.5,b*.6);x.stroke();
+  if(gem){const m=s/2,q=s*.2;x.shadowColor='#fff';x.shadowBlur=s*.3;diamond(x,m,q,'#fff');x.shadowBlur=0;diamond(x,m,q*.45,col)}
+  x.restore();x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=1;x.beginPath();x.roundRect(p+.5,p+.5,s-2*p-1,s-2*p-1,r);x.stroke()},
+ /* Christmas: frosted tile with a snow cap and a snowflake; gem = a glowing gold star */
+ xmas(x,col,s,gem){const p=Math.max(1,s*.05),r=s*.16,m=s/2;x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  let g=x.createLinearGradient(0,0,0,s);g.addColorStop(0,mix(col,255,.3));g.addColorStop(.6,col);g.addColorStop(1,mix(col,0,.4));x.fillStyle=g;x.fillRect(0,0,s,s);
+  x.fillStyle='rgba(255,255,255,.95)';x.beginPath();x.moveTo(0,0);x.lineTo(s,0);x.lineTo(s,s*.16);
+  for(let i=4;i>=0;i--){const cx=i*s/4;x.quadraticCurveTo(cx+s/8,s*(i%2?.3:.2),cx,s*.17)}x.closePath();x.fill();
+  if(!gem){x.strokeStyle='rgba(255,255,255,.8)';x.lineWidth=Math.max(.8,s*.045);x.lineCap='round';x.beginPath();const R=s*.2,cy=m+s*.07;
+   for(let i=0;i<6;i++){const a=i*Math.PI/3,ex=m+Math.cos(a)*R,ey=cy+Math.sin(a)*R;x.moveTo(m,cy);x.lineTo(ex,ey);
+    const t=.62,bx=m+Math.cos(a)*R*t,by=cy+Math.sin(a)*R*t,k=R*.28;x.moveTo(bx,by);x.lineTo(bx+Math.cos(a+.8)*k,by+Math.sin(a+.8)*k);x.moveTo(bx,by);x.lineTo(bx+Math.cos(a-.8)*k,by+Math.sin(a-.8)*k)}x.stroke()}
+  if(gem){const q=s*.27,cy=m+s*.06,pts=[];for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,rr=i%2?q*.42:q;pts.push([m+Math.cos(a)*rr,cy+Math.sin(a)*rr])}
+   x.shadowColor='#ffd84a';x.shadowBlur=s*.4;poly(x,pts,'#ffd84a');x.shadowBlur=0;diamond(x,m,q*.22,'#fff8d0')}
+  x.restore();x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=Math.max(1,s*.04);x.beginPath();x.roundRect(p+.5,p+.5,s-2*p-1,s-2*p-1,r);x.stroke()},
+ /* New Year: midnight tile with a firework burst and confetti, gold rim; gem = a gold coin */
+ newyear(x,col,s,gem,idx){const p=Math.max(1,s*.05),r=s*.14,m=s/2,rnd=PF.seeded(idx*53+11);x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  let g=x.createLinearGradient(0,0,0,s);g.addColorStop(0,mix(col,0,.78));g.addColorStop(1,mix(col,0,.35));x.fillStyle=g;x.fillRect(0,0,s,s);
+  g=x.createRadialGradient(m,m,0,m,m,s*.45);g.addColorStop(0,rgba(col,.55));g.addColorStop(1,rgba(col,0));x.fillStyle=g;x.fillRect(0,0,s,s);
+  if(!gem){x.strokeStyle=mix(col,255,.45);x.fillStyle=mix(col,255,.7);x.lineWidth=Math.max(.7,s*.035);x.lineCap='round';
+   for(let i=0;i<12;i++){const a=i*Math.PI/6+.2,r1=s*.1,r2=s*(i%2?.27:.34);x.beginPath();x.moveTo(m+Math.cos(a)*r1,m+Math.sin(a)*r1);x.lineTo(m+Math.cos(a)*r2,m+Math.sin(a)*r2);x.stroke();
+    x.beginPath();x.arc(m+Math.cos(a)*(r2+s*.05),m+Math.sin(a)*(r2+s*.05),Math.max(.6,s*.025),0,6.29);x.fill()}
+   x.fillStyle='#fff';x.beginPath();x.arc(m,m,Math.max(.8,s*.05),0,6.29);x.fill()}
+  for(let i=0;i<4;i++){x.fillStyle=i%2?'#ffd700':'#fff';x.globalAlpha=.8;x.fillRect(rnd()*s,rnd()*s*.9,Math.max(.8,s*.05),Math.max(.6,s*.03))}x.globalAlpha=1;
+  if(gem){const q=s*.25;x.shadowColor='#ffd700';x.shadowBlur=s*.35;x.fillStyle='#b8860b';x.beginPath();x.arc(m,m,q,0,6.29);x.fill();x.shadowBlur=0;
+   g=x.createRadialGradient(m-q*.3,m-q*.35,q*.05,m,m,q*.85);g.addColorStop(0,'#fffbe0');g.addColorStop(.45,'#ffd700');g.addColorStop(1,'#d4a017');x.fillStyle=g;x.beginPath();x.arc(m,m,q*.82,0,6.29);x.fill();
+   x.fillStyle='rgba(140,90,0,.55)';x.font=`700 ${Math.round(q)}px Outfit,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('★',m,m+q*.05)}
+  x.restore();x.strokeStyle='#ffd700';x.lineWidth=Math.max(1,s*.05);x.beginPath();x.roundRect(p+x.lineWidth/2,p+x.lineWidth/2,s-2*p-x.lineWidth,s-2*p-x.lineWidth,r);x.stroke()},
+ /* dark glass tile with a glowing tube outline */
+ neon(x,col,s,gem){const lw=Math.max(1.5,s*.09),p=s*.07+lw/2,r=s*.2,box=()=>{x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r)};
+  box();x.fillStyle=mix(col,0,.84);x.fill();
+  let g=x.createRadialGradient(s/2,s/2,0,s/2,s/2,s*.5);g.addColorStop(0,rgba(col,.38));g.addColorStop(1,rgba(col,0));x.fillStyle=g;box();x.fill();
+  x.shadowColor=col;x.shadowBlur=s*.32;x.strokeStyle=col;x.lineWidth=lw;box();x.stroke();x.shadowBlur=0;
+  x.strokeStyle=mix(col,255,.75);x.lineWidth=Math.max(.8,s*.03);box();x.stroke();
+  if(gem){const m=s/2,q=s*.19;x.shadowColor='#fff';x.shadowBlur=s*.35;x.strokeStyle='#fff';x.lineWidth=Math.max(1,s*.06);
+   x.beginPath();x.moveTo(m,m-q);x.lineTo(m+q*.8,m);x.lineTo(m,m+q);x.lineTo(m-q*.8,m);x.closePath();x.stroke();x.shadowBlur=0;diamond(x,m,q*.4,'#fff')}},
+ /* polished veined stone with a gold rim */
+ marble(x,col,s,gem,idx){const p=Math.max(1,s*.05),r=s*.12,rnd=PF.seeded(idx*977+13);x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  let g=x.createLinearGradient(0,0,s*.4,s);g.addColorStop(0,mix(col,255,.68));g.addColorStop(.55,mix(col,255,.38));g.addColorStop(1,mix(col,0,.12));x.fillStyle=g;x.fillRect(0,0,s,s);
+  const vein=(w,st)=>{x.strokeStyle=st;x.lineWidth=w;x.beginPath();const y0=rnd()*s;x.moveTo(-2,y0);x.bezierCurveTo(s*.3,y0+(rnd()-.5)*s,s*.7,rnd()*s,s+2,rnd()*s);x.stroke()};
+  for(let i=0;i<3;i++)vein(Math.max(.8,s*(.02+rnd()*.03)),rgba(mixh(col,0,.45),.42));
+  for(let i=0;i<2;i++)vein(Math.max(.6,s*.018),'rgba(255,255,255,.55)');
+  g=x.createLinearGradient(0,0,s*.6,s*.6);g.addColorStop(0,'rgba(255,255,255,.4)');g.addColorStop(.5,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,s,s);
+  if(gem){const m=s/2,q=s*.19;x.fillStyle='#f3d27a';x.beginPath();x.arc(m,m,q*1.15,0,6.29);x.fill();
+   g=x.createRadialGradient(m-q*.35,m-q*.35,q*.1,m,m,q);g.addColorStop(0,'#fff');g.addColorStop(.35,mix(col,255,.2));g.addColorStop(1,mix(col,0,.35));x.fillStyle=g;x.beginPath();x.arc(m,m,q*.9,0,6.29);x.fill()}
+  x.restore();x.strokeStyle='#e2c275';x.lineWidth=Math.max(1,s*.05);x.beginPath();x.roundRect(p+x.lineWidth/2,p+x.lineWidth/2,s-2*p-x.lineWidth,s-2*p-x.lineWidth,r);x.stroke()},
+ /* festival tile: rangoli flower, gold border and dots; gem = a glowing diya flame */
+ festival(x,col,s,gem){const p=Math.max(1,s*.05),r=s*.18,m=s/2;x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  let g=x.createRadialGradient(m,m*.8,s*.05,m,m,s*.75);g.addColorStop(0,mix(col,255,.38));g.addColorStop(.55,col);g.addColorStop(1,mix(col,0,.4));x.fillStyle=g;x.fillRect(0,0,s,s);
+  x.fillStyle='rgba(255,255,255,.5)';for(let i=0;i<8;i++){const a=i*Math.PI/4;x.beginPath();x.ellipse(m+Math.cos(a)*s*.15,m+Math.sin(a)*s*.15,s*.09,s*.045,a,0,6.29);x.fill()}
+  x.fillStyle='#ffe08a';x.beginPath();x.arc(m,m,s*.06,0,6.29);x.fill();
+  const d=s*.17;for(const[a,b]of[[d,d],[s-d,d],[d,s-d],[s-d,s-d]]){x.beginPath();x.arc(a,b,Math.max(.8,s*.035),0,6.29);x.fill()}
+  poly(x,[[0,0],[s,0],[s*.75,s*.12],[s*.25,s*.12]],'rgba(255,255,255,.18)');
+  if(gem){const q=s*.24;x.fillStyle=mix(col,0,.5);x.beginPath();x.arc(m,m,q*.95,0,6.29);x.fill();
+   x.fillStyle='#b5651d';x.beginPath();x.ellipse(m,m+q*.45,q*.7,q*.28,0,0,Math.PI);x.fill();
+   x.shadowColor='#ffcc33';x.shadowBlur=s*.4;g=x.createLinearGradient(0,m-q,0,m+q*.45);g.addColorStop(0,'#fff');g.addColorStop(.45,'#ffd84a');g.addColorStop(1,'#ff6a00');x.fillStyle=g;
+   x.beginPath();x.moveTo(m,m-q);x.quadraticCurveTo(m+q*.5,m,m,m+q*.45);x.quadraticCurveTo(m-q*.5,m,m,m-q);x.fill();x.shadowBlur=0}
+  x.restore();x.strokeStyle='#ffd36b';x.lineWidth=Math.max(1,s*.06);x.beginPath();x.roundRect(p+x.lineWidth/2,p+x.lineWidth/2,s-2*p-x.lineWidth,s-2*p-x.lineWidth,r);x.stroke()},
+ /* a tiny star with a ring and a starfield behind */
+ supernova(x,col,s,gem,idx){const p=Math.max(1,s*.05),r=s*.16,rnd=PF.seeded(idx*131+7);x.save();x.beginPath();x.roundRect(p,p,s-2*p,s-2*p,r);x.clip();
+  x.fillStyle=mix(col,0,.82);x.fillRect(0,0,s,s);
+  x.fillStyle='rgba(255,255,255,.8)';for(let i=0;i<7;i++){const z=rnd();x.fillRect(rnd()*s,rnd()*s,Math.max(.6,s*.03*z),Math.max(.6,s*.03*z))}
+  let g=x.createRadialGradient(s*.42,s*.42,0,s*.5,s*.5,s*.62);g.addColorStop(0,'#fff');g.addColorStop(.16,mix(col,255,.45));g.addColorStop(.42,col);g.addColorStop(.72,rgba(col,.25));g.addColorStop(1,rgba(col,0));x.fillStyle=g;x.fillRect(0,0,s,s);
+  x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=Math.max(.7,s*.025);x.beginPath();x.ellipse(s/2,s/2,s*.42,s*.13,-.55,0,6.29);x.stroke();
+  if(gem){const m=s/2,q=s*.3;x.shadowColor='#ffd84a';x.shadowBlur=s*.4;poly(x,[[m,m-q],[m+q*.22,m-q*.22],[m+q,m],[m+q*.22,m+q*.22],[m,m+q],[m-q*.22,m+q*.22],[m-q,m],[m-q*.22,m-q*.22]],'#ffe27a');x.shadowBlur=0;diamond(x,m,q*.25,'#fff')}
+  x.restore();x.strokeStyle=rgba(mixh(col,255,.4),.6);x.lineWidth=Math.max(1,s*.04);x.beginPath();x.roundRect(p+.5,p+.5,s-2*p-1,s-2*p-1,r);x.stroke()}
+};
+/* Small preview of a skin for the menu: all 7 gems plus one carrying a gem, in a 4 x 2 grid. */
+function skinPreview(skin,b){const c=document.createElement('canvas'),d=Math.min(devicePixelRatio||1,2);c.width=4*b*d;c.height=2*b*d;c.style.width=4*b+'px';c.style.height=2*b+'px';
+ const x=c.getContext('2d'),save=dpr;dpr=d;[0,1,2,3,4,5,6,2].forEach((k,i)=>x.drawImage(sprite(skin.colors[k],b,i===7?1:0,false,skin.style,k),(i%4)*b*d,Math.floor(i/4)*b*d));dpr=save;return c}
 let CELL=24,PC=14;const SPRP=[],SPRPG=[],SPRPN=[],SPRPU=[];
-function buildSprites(){const cut=i=>PF.isShard(i);SPR=GEM.map((c,i)=>sprite(c,CELL,0,cut(i)));SPRG=GEM.map((c,i)=>sprite(c,CELL,1,cut(i)));SPRN=GEM.map((c,i)=>sprite(c,CELL,2,cut(i)));SPRU=GEM.map((c,i)=>sprite(c,CELL,3,cut(i)));
- GEM.forEach((c,i)=>{SPRP[i]=sprite(c,PC,0,cut(i));SPRPG[i]=sprite(c,PC,1,cut(i));SPRPN[i]=sprite(c,PC,2,cut(i));SPRPU[i]=sprite(c,PC,3,cut(i))})}
+function buildSprites(){const cut=i=>PF.isShard(i),st=SKIN.style,sp=(c,sz,mk,i)=>sprite(c,sz,mk,cut(i),st,i);
+ SPR=GEM.map((c,i)=>sp(c,CELL,0,i));SPRG=GEM.map((c,i)=>sp(c,CELL,1,i));SPRN=GEM.map((c,i)=>sp(c,CELL,2,i));SPRU=GEM.map((c,i)=>sp(c,CELL,3,i));
+ GEM.forEach((c,i)=>{SPRP[i]=sp(c,PC,0,i);SPRPG[i]=sp(c,PC,1,i);SPRPN[i]=sp(c,PC,2,i);SPRPU[i]=sp(c,PC,3,i)})}
 /* sprite for a piece-matrix value (1 plain, 2 gem, 3 nova, 4 pulsar) or a board cell */
 const pieceSpr=(v,t,mini)=>(mini?[,SPRP,SPRPG,SPRPN,SPRPU]:[,SPR,SPRG,SPRN,SPRU])[v][t];
 const cellSpr=k=>(k.g?SPRG:k.n?SPRN:k.p!=null?SPRU:SPR)[k.c];
