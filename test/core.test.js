@@ -745,6 +745,8 @@ test('skins: newUnlocks lists only what changed', () => {
   assert.deepEqual(PF.newUnlocks(after, after), []);
   assert.deepEqual(PF.newUnlocks(prof({}, { streak: 2 }), prof({}, { streak: 3 })), ['festival']);
   assert.equal(PF.skinById('nope').id, 'crystal');
+});
+
 /* ---------------- levels 61-90 ---------------- */
 test('levels 61-90: five worlds; the last ten levels stack every hardship', () => {
   const names = lv => PF.WORLDS[PF.worldOf(lv)][1];
