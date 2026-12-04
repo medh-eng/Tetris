@@ -82,4 +82,5 @@ function step(n,t,sp,menu){const bar=Math.floor(n/16)%4,s=n%16,[root,ch]=PROG[ba
 function setMusic(on){cfg.music=on;persist();if(AU.c)AU.mus.gain.setTargetAtTime(on?.55:0,AU.c.currentTime,.1);syncSound()}
 function setSfx(on){cfg.sfx=on;persist();if(AU.c)AU.sfx.gain.setTargetAtTime(on?1:0,AU.c.currentTime,.05);syncSound()}
 function syncSound(){$('#bMusic').classList.toggle('off',!cfg.music);$('#bSfx').classList.toggle('off',!cfg.sfx);
- for(const id of['#mMusic','#pMusic'])$(id).textContent='Music: '+(cfg.music?'on':'off');for(const id of['#mSfx','#pSfx'])$(id).textContent='Effects: '+(cfg.sfx?'on':'off')}
+ for(const id of['#mMusic','#pMusic'])$(id).textContent='Music: '+(cfg.music?'on':'off');for(const id of['#mSfx','#pSfx'])$(id).textContent='Effects: '+(cfg.sfx?'on':'off');
+ for(const id of['#mVib','#pVib'])$(id).textContent='Vibration: '+(cfg.haptics?'on':'off')}
