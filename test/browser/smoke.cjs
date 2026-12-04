@@ -21,7 +21,7 @@ const ok = m => console.log('ok -', m);
     const t = `[${vp.name}]`;
 
     const modes = await page.$$eval('#modes .mc', b => b.length);
-    modes === 5 ? ok(`${t} menu lists 5 modes`) : fail(`${t} menu has ${modes} modes`);
+    modes === 6 ? ok(`${t} menu lists 6 modes`) : fail(`${t} menu has ${modes} modes`);
 
     await page.click('.mc[data-m="marathon"]');
     if (await page.isVisible('#ovHow')) await page.click('#bHowOk');
@@ -91,6 +91,89 @@ const ok = m => console.log('ok -', m);
     /Daily #/.test(mlbl) ? ok(`${t} HUD shows "${mlbl}"`) : fail(`${t} HUD label ${mlbl}`);
 
     await page.screenshot({ path: path.resolve(__dirname, `smoke-${vp.name}.png`) });
+
+    /* ---------- levels 31-60 ---------- */
+    await page.keyboard.press('KeyP'); await page.click('#bQuit');
+    await page.click('.mc[data-m="ascent"]');
+    (await page.isVisible('#ovIntro')) && /Shardstorm/.test(await page.textContent('#introT'))
+      ? ok(`${t} Ascent opens with the Shardstorm intro card`) : fail(`${t} no Shardstorm intro`);
+    await page.click('#bIntroOk');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    const asc = await page.evaluate(() => ({ lv: G.level, w: document.body.dataset.world, lbl: $('#modeLbl').textContent }));
+    asc.lv === 31 && asc.w === '5' && /Ascent · Shardstorm/.test(asc.lbl) ? ok(`${t} Ascent starts at level 31 ("${asc.lbl}")`) : fail(`${t} ascent ${JSON.stringify(asc)}`);
+
+    /* drop a vertical I into column 9 over a prepared board */
+    const dropI = async (rows, extra = '') => {
+      await page.evaluate(([rows, extra]) => {
+        G.b = PF.emptyBoard(); G.clearing = null;
+        rows.forEach((line, i) => [...line].forEach((ch, c) => {
+          const r = PF.ROWS - rows.length + i;
+          if (ch === '#') G.b[r][c] = { c: 2, g: false, at: 0 };
+          if (ch === 'n') G.b[r][c] = { c: 3, g: false, n: 1, at: 0 };
+          if (ch === 'm') G.b[r][c] = { c: PF.MAGMA, g: false, m: 1 };
+          if (ch === '1') G.b[r][c] = { c: 5, g: false, p: 1 };
+        }));
+        let p = PF.tryRotate(G.b, PF.spawnPiece(PF.newPiece(0, () => 1)), 1);
+        while (!PF.collide(G.b, p.m, p.x + 1, p.y)) p = { ...p, x: p.x + 1 };
+        G.cur = p; G.sinceRise = 0; G.sinceMagma = 0; G.prismT = 0; eval(extra);
+      }, [rows, extra]);
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(650);
+    };
+    const shot = async name => page.screenshot({ path: path.resolve(__dirname, `smoke-${vp.name}-${name}.png`) });
+
+    await dropI(['##########'.replace(/#/g, '.'), '#.#.#.#.#.', 'n########.', '#####.....']);
+    const nv = await page.evaluate(() => ({ novas: G.novas, lines: G.lines, bottom: G.b[PF.ROWS - 1].filter(Boolean).length }));
+    nv.novas === 1 && nv.lines === 1 ? ok(`${t} nova gem blasts the row below (${JSON.stringify(nv)})`) : fail(`${t} nova ${JSON.stringify(nv)}`);
+
+    await page.evaluate(() => { G.level = 43; G.lines = 120; hud(); });
+    await dropI(['#.#.#.#...', '#########.', '#########.', 'mmmmmmmmmm', 'mmmmmmmmmm']);
+    const mg = await page.evaluate(() => ({ cooled: G.cooled, magma: PF.magmaCount(G.b), w: document.body.dataset.world }));
+    mg.cooled === 1 && mg.magma === 1 && mg.w === '7' ? ok(`${t} double clear cools one magma row`) : fail(`${t} magma ${JSON.stringify(mg)}`);
+    await page.evaluate(() => { G.sinceMagma = 11; G.b[PF.ROWS - 3][9] = null; });
+    await shot('magma');
+
+    await page.evaluate(() => { G.level = 49; G.lines = 180; hud(); });
+    await dropI(['1#........', '#.#.#.#.#.']);
+    const pu = await page.evaluate(() => ({ erupted: G.erupted, stones: G.b[PF.ROWS - 1].filter(c => c && c.s).length, state }));
+    pu.erupted === 1 && pu.stones === 9 ? ok(`${t} pulsar at 1 erupts into stone rows`) : fail(`${t} pulsar ${JSON.stringify(pu)}`);
+    await page.evaluate(() => { for (let c = 0; c < 6; c++) G.b[PF.ROWS - 4][c] = { c: c % 7, g: false, p: 2 + c }; G.b[PF.ROWS - 5][2] = { c: 1, g: false, n: 1 }; });
+    await page.waitForTimeout(200);
+    await shot('pulsar');
+
+    await page.evaluate(() => { G.level = 37; G.lines = 60; G.reveal = 0; G.clock = 50; hud(); });
+    await page.waitForTimeout(250);
+    const ph = await page.evaluate(() => !!feat().phantom);
+    ph ? ok(`${t} Mirage fades settled gems`) : fail(`${t} no phantom feature at 37`);
+    await shot('mirage');
+    await page.evaluate(() => { G.level = 57; hud(); });
+    await page.waitForTimeout(300);
+    await shot('singularity');
+    await page.evaluate(() => { G.level = 33; hud(); G.cur = PF.spawnPiece(PF.newPiece(8, () => 0.99)); });
+    await page.waitForTimeout(300);
+    await shot('shardstorm');
+
+    /* Marathon world picker after reaching level 49 */
+    const st = await page.evaluate(() => state);
+    console.log(`   ${t} state after the forced boards: ${st}`);
+    if (st === 'play') { await page.keyboard.press('KeyP'); await page.click('#bQuit'); } else { await page.waitForSelector('#ovEnd.show'); await page.click('#bMenu2'); }
+    await page.evaluate(() => { cfg.reach = 49; cfg.intro = []; persist(); });
+    await page.click('.mc[data-m="marathon"]');
+    const wp = await page.$$eval('#worlds .wc', b => b.map(x => x.disabled));
+    wp.length === 10 && wp.filter(d => !d).length === 9 ? ok(`${t} world picker: 9 of 10 worlds open at level 49`) : fail(`${t} picker ${JSON.stringify(wp)}`);
+    await page.waitForTimeout(400); await shot('worlds');
+    await page.click('.wc[data-w="7"]');
+    (await page.isVisible('#ovIntro')) && /Magma/.test(await page.textContent('#introT')) ? ok(`${t} picking Magma shows its intro`) : fail(`${t} no Magma intro`);
+    await page.waitForTimeout(400); await shot('intro');
+    await page.click('#bIntroOk');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    const mlv = await page.evaluate(() => G.level);
+    mlv === 43 ? ok(`${t} Marathon starts at level 43`) : fail(`${t} marathon start ${mlv}`);
+    for (let i = 0; i < 120 && (await page.evaluate(() => state)) === 'play'; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(25); }
+    await page.waitForSelector('#ovEnd.show', { timeout: 5000 }).then(() => ok(`${t} level-43 game plays to game over`), () => fail(`${t} no game over at 43`));
+    await page.click('#bAgain');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    (await page.evaluate(() => G.level)) === 43 ? ok(`${t} Play again keeps the chosen world`) : fail(`${t} replay level wrong`);
     errors.length ? fail(`${t} page errors: ${errors.join(' | ')}`) : ok(`${t} no JavaScript errors`);
     await ctx.close();
   }

@@ -41,7 +41,14 @@ const SYN={
  go:t=>[0,7,12].forEach(s=>osc(mtof(84+s),t,.4,'square',.04,AU.sfx,{cut:3000})),
  over:t=>[7,3,0,-5,-12].forEach((s,i)=>osc(mtof(64+s),t+i*.16,.4,'triangle',.11,AU.sfx)),
  record:t=>[0,4,7,12,16,19,24].forEach((s,i)=>osc(mtof(72+s),t+i*.06,.4,'sine',.09,AU.sfx)),
- click:t=>osc(700,t,.03,'square',.03,AU.sfx,{cut:2000})};
+ click:t=>osc(700,t,.03,'square',.03,AU.sfx,{cut:2000}),
+ /* levels 31+ */
+ nova:t=>{osc(110,t,.5,'sine',.38,AU.sfx,{to:38});nz(t,.55,.16,AU.sfx,'bandpass',300,9000);[0,5,12].forEach((s,i)=>osc(mtof(91+s),t+.05+i*.04,.35,'sine',.05,AU.sfx))},
+ defuse:t=>[0,7,12,19].forEach((s,i)=>osc(mtof(79+s),t+i*.05,.22,'triangle',.07,AU.sfx)),
+ erupt:t=>{osc(70,t,.9,'sawtooth',.16,AU.sfx,{to:32,cut:340});nz(t,.9,.32,AU.sfx,'lowpass',900,80);osc(46,t+.08,.7,'sine',.35,AU.sfx)},
+ cool:t=>{nz(t,.7,.12,AU.sfx,'highpass',2500,9000);osc(520,t,.4,'sine',.05,AU.sfx,{to:240})},
+ magma:t=>{osc(58,t,.7,'sawtooth',.12,AU.sfx,{cut:260,to:44});nz(t,.5,.14,AU.sfx,'lowpass',600,120)},
+ tick:t=>osc(1320,t,.05,'square',.03,AU.sfx,{cut:3200})};
 function sfx(k,o={}){if(!cfg.sfx)return;const c=ac();if(!c)return;const t=c.currentTime;
  if(AU.buf[k]){const s=c.createBufferSource(),g=c.createGain();s.buffer=AU.buf[k];s.playbackRate.value=o.rate||1;g.gain.value=o.vol||1;s.connect(g).connect(AU.sfx);s.start(t);return}
  SYN[k]&&SYN[k](t,o)}

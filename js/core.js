@@ -1,8 +1,10 @@
 /* PRISMFALL core rules.
    Pure game logic with no DOM, audio or drawing, so it can be unit-tested in Node
    (npm test) and loaded as a plain <script> in the browser (exposed as window.PF).
-   Board: ROWS x COLS array, null = empty, otherwise {c: colour index, g: gem?, s: stone?}.
-   Piece matrices: 0 = empty, 1 = block, 2 = block carrying a gem. */
+   Board: ROWS x COLS array, null = empty, otherwise {c: colour index, g: gem?, s: stone?,
+   n: nova gem?, p: pulsar fuse (pieces left), m: magma?}.
+   Piece matrices: 0 = empty, 1 = block, 2 = gem, 3 = nova gem, 4 = pulsar gem.
+   Colour / type index: 0-6 tetrominoes I O T S Z J L, 7 stone, 8-12 shard pentominoes, 13 magma. */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -13,6 +15,7 @@
   const COLS = 10, ROWS = 22, HID = 2;
   const PIECES = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
   const STONE = 7; /* colour index of obsidian stone */
+  const MAGMA = 13; /* colour index of magma rows */
   const SHAPES = [
     [[0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 0, 0], [0, 0, 0, 0]],
     [[1, 1], [1, 1]],
@@ -22,6 +25,18 @@
     [[1, 0, 0], [1, 1, 1], [0, 0, 0]],
     [[0, 0, 1], [1, 1, 1], [0, 0, 0]]
   ];
+  /* Shards: 5-block pieces from world 6 (level 31). All fit a 3x3 box, so they use the JLSTZ kicks. */
+  const SHARD_NAMES = ['P', 'U', 'V', 'T5', 'W'];
+  const SHARD_TYPES = [8, 9, 10, 11, 12];
+  const SHARDS = [
+    [[1, 1, 0], [1, 1, 0], [1, 0, 0]],
+    [[1, 0, 1], [1, 1, 1], [0, 0, 0]],
+    [[1, 0, 0], [1, 0, 0], [1, 1, 1]],
+    [[1, 1, 1], [0, 1, 0], [0, 1, 0]],
+    [[1, 0, 0], [1, 1, 0], [0, 1, 1]]
+  ];
+  const isShard = t => t >= 8 && t <= 12;
+  const shapeOf = t => (t < 7 ? SHAPES[t] : SHARDS[t - 8]);
   /* SRS wall kicks, keyed "from"+"to" rotation state; offsets are [x, y-up] */
   const KICKS_JLSTZ = {
     '01': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]], '10': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
@@ -37,20 +52,33 @@
   };
   const MODES = [
     ['daily', 'Daily Challenge', 'Same pieces for everyone today. Two minutes, one twist.'],
-    ['marathon', 'Marathon', '30 levels across 5 worlds. Speed rises every 10 lines.'],
+    ['marathon', 'Marathon', '60 levels across 10 worlds. Start from any world you have reached.'],
     ['master', 'Master', 'Expert start at level 15, deep in the Storm world.'],
+    ['ascent', 'Ascent', 'Levels 31–60: shards, mirage, magma and pulsars.'],
     ['sprint', 'Sprint 40', 'Clear 40 lines as fast as you can.'],
     ['ultra', 'Ultra 2:00', 'Two minutes. Score as much as you can.']
   ];
-  /* [first level, name, what changes, lock delay (s), stone row every N pieces (0 = none)] */
+  /* [first level, name, what changes, lock delay (s), stone row every N pieces (0 = none), features]
+     Features (levels 31+, see features()):
+       shards: one 5-block shard joins every N bags of 7 (1 = every bag)
+       nova:   chance a piece carries a nova gem (clearing its row also blasts the row below)
+       pulsar: chance a piece carries a pulsar; fuse = pieces before it erupts into 2 stone rows
+       phantom: settled gems fade to glass; a clear or Prism Time lights them again
+       magma:  a solid magma row rises every N pieces; only a 2+ line clear (or a nova) removes it */
   const WORLDS = [
-    [1, 'Aurora', 'Learn the well', 0.5, 0],
-    [10, 'Obsidian', 'Stone rows rise from the floor', 0.5, 12],
-    [15, 'Storm', 'Stones rise faster, pieces lock quicker', 0.42, 10],
-    [20, 'Eclipse', 'Faster stones, shorter lock', 0.36, 8],
-    [25, 'Supernova', 'The final trial', 0.3, 7]
+    [1, 'Aurora', 'Learn the well', 0.5, 0, {}],
+    [10, 'Obsidian', 'Stone rows rise from the floor', 0.5, 12, {}],
+    [15, 'Storm', 'Stones rise faster, pieces lock quicker', 0.42, 10, {}],
+    [20, 'Eclipse', 'Faster stones, shorter lock', 0.36, 8, {}],
+    [25, 'Supernova', 'The final trial of the first sky', 0.3, 7, {}],
+    [31, 'Shardstorm', '5-block shards fall. Nova gems blast the row below', 0.3, 8, { shards: 1, nova: 0.07 }],
+    [37, 'Mirage', 'Settled gems fade to glass. Clears light them up', 0.3, 8, { shards: 2, nova: 0.06, phantom: 1 }],
+    [43, 'Magma', 'Magma rises. Clear 2+ lines at once to cool it', 0.28, 10, { shards: 2, nova: 0.08, magma: 12 }],
+    [49, 'Pulsar', 'Pulsar gems tick down. Clear them before they erupt', 0.27, 9, { shards: 2, nova: 0.06, pulsar: 0.1, fuse: 12 }],
+    [55, 'Singularity', 'Everything at once. Survive to level 60', 0.25, 8, { shards: 1, nova: 0.08, pulsar: 0.08, fuse: 10, phantom: 1, magma: 16 }]
   ];
-  const MAXLV = 30, SPRINT_LINES = 40, ULTRA_SECONDS = 120, PRISM_T = 8, LOCK_RESETS = 15;
+  const MAXLV = 60, SPRINT_LINES = 40, ULTRA_SECONDS = 120, PRISM_T = 8, LOCK_RESETS = 15;
+  const PULSAR_FUSE = 12, PULSAR_ROWS = 2;
   const LINE_POINTS = [0, 100, 300, 500, 800];
   const LINE_CHARGE = [0, 8, 18, 30, 50];
   const LINE_MSG = ['', '', 'Double', 'Triple', 'Prism Burst!'];
@@ -61,13 +89,19 @@
   const emptyBoard = () => Array.from({ length: ROWS }, emptyRow);
 
   /* ---------- pieces and the 7-bag ---------- */
-  function newPiece(t, rng = Math.random, gemChance = GEM_CHANCE) {
-    const m = SHAPES[t].map(r => r.slice());
-    if (rng() < gemChance) {
+  /* ex: world features {nova, pulsar}. Rolls only happen when a chance is set, so plain games
+     (and every Daily seed) draw exactly the same random numbers as before. */
+  function newPiece(t, rng = Math.random, gemChance = GEM_CHANCE, ex = {}) {
+    const m = shapeOf(t).map(r => r.slice());
+    let mark = 0;
+    if (rng() < gemChance) mark = 2;
+    else if (ex.nova && rng() < ex.nova) mark = 3;
+    else if (ex.pulsar && rng() < ex.pulsar) mark = 4;
+    if (mark) {
       const f = [];
       m.forEach((r, y) => r.forEach((v, x) => v && f.push([y, x])));
       const [y, x] = f[Math.floor(rng() * f.length)];
-      m[y][x] = 2;
+      m[y][x] = mark;
     }
     return { t, m };
   }
@@ -80,22 +114,36 @@
     }
     return bag;
   }
-  /* Stateful randomizer: every 7 draws contain each piece exactly once. */
+  /* Stateful randomizer: every bag holds each of the 7 pieces exactly once.
+     With ex.shards = N, every Nth bag also gets one shard (shards come from their own bag of 5). */
   function randomizer(rng = Math.random, gemChance = GEM_CHANCE) {
-    let bag = [];
+    let bag = [], shardBag = [], bags = 0;
     return {
-      next() { if (!bag.length) bag = makeBag(rng); return newPiece(bag.pop(), rng, gemChance); },
-      reset() { bag = []; }
+      next(ex = {}) {
+        if (!bag.length) {
+          bag = makeBag(rng); bags++;
+          if (ex.shards && bags % ex.shards === 0) {
+            if (!shardBag.length) {
+              shardBag = SHARD_TYPES.slice();
+              for (let i = shardBag.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [shardBag[i], shardBag[j]] = [shardBag[j], shardBag[i]]; }
+            }
+            bag.splice(Math.floor(rng() * (bag.length + 1)), 0, shardBag.pop());
+          }
+        }
+        return newPiece(bag.pop(), rng, gemChance, ex);
+      },
+      reset() { bag = []; shardBag = []; bags = 0; }
     };
   }
-  /* The plain shape of a piece, keeping its gem (moved to the first block) — used by Hold. */
+  /* The plain shape of a piece, keeping its gem / nova / pulsar (moved to the first block) — used by Hold. */
   function resetPiece(p) {
-    const m = SHAPES[p.t].map(r => r.slice());
-    if (p.m.flat().includes(2)) {
+    const m = shapeOf(p.t).map(r => r.slice());
+    const mark = Math.max(...p.m.flat());
+    if (mark > 1) {
       const f = [];
       m.forEach((r, y) => r.forEach((v, x) => v && f.push([y, x])));
       const [y, x] = f[0];
-      m[y][x] = 2;
+      m[y][x] = mark;
     }
     return { t: p.t, m };
   }
@@ -138,22 +186,38 @@
   const grounded = (board, p) => collide(board, p.m, p.x, p.y + 1);
 
   /* Writes the piece into the board. Returns false if every block landed in the hidden rows (top out). */
-  function placePiece(board, p) {
+  function placePiece(board, p, fuse = PULSAR_FUSE) {
     let visible = false;
     p.m.forEach((row, r) => row.forEach((v, c) => {
       if (!v) return;
       const by = p.y + r;
       if (by >= HID) visible = true;
-      if (by >= 0) board[by][p.x + c] = { c: p.t, g: v === 2 };
+      if (by < 0) return;
+      const cell = { c: p.t, g: v === 2 };
+      if (v === 3) cell.n = 1;
+      if (v === 4) cell.p = fuse;
+      board[by][p.x + c] = cell;
     }));
     return visible;
   }
 
   /* ---------- lines ---------- */
+  /* Complete rows. Magma rows are solid but never count as a line. */
   function fullRows(board) {
     const rows = [];
-    for (let r = 0; r < board.length; r++) if (board[r].every(Boolean)) rows.push(r);
+    for (let r = 0; r < board.length; r++) if (board[r].every(Boolean) && !board[r][0].m) rows.push(r);
     return rows;
+  }
+  /* Rows a nova gem blasts: each cleared (or blasted) row holding a nova also takes the row below,
+     if that row has anything in it. Chains. Returns the extra rows only, ascending. */
+  function novaRows(board, rows) {
+    const all = new Set(rows), extra = [], todo = [...rows];
+    while (todo.length) {
+      const r = todo.shift(), below = r + 1;
+      if (!board[r].some(c => c && c.n) || below >= board.length || all.has(below) || !board[below].some(Boolean)) continue;
+      all.add(below); extra.push(below); todo.push(below);
+    }
+    return extra.sort((a, b) => a - b);
   }
   /* Removes rows (ascending indexes) and drops everything above. Mutates and returns board. */
   function clearRows(board, rows) {
@@ -162,9 +226,12 @@
   }
   const isEmpty = board => board.every(r => r.every(c => !c));
   function countSpecial(board, rows) {
-    let gems = 0, stones = 0;
-    rows.forEach(r => board[r].forEach(c => { if (c && c.g) gems++; if (c && c.s) stones++; }));
-    return { gems, stones };
+    let gems = 0, stones = 0, novas = 0, pulsars = 0, magma = 0;
+    rows.forEach(r => board[r].forEach(c => {
+      if (!c) return;
+      if (c.g) gems++; if (c.s) stones++; if (c.n) novas++; if (c.p != null) pulsars++; if (c.m) magma++;
+    }));
+    return { gems, stones, novas, pulsars, magma };
   }
   /* Index of the highest occupied row, or ROWS when empty. */
   function topRow(board) {
@@ -176,28 +243,33 @@
   /* ---------- scoring ---------- */
   /* combo: the combo count AFTER this clear (0 on the first clear of a chain).
      b2b: whether the previous clear was a Prism Burst. Returns points, banner text and new b2b. */
-  function scoreClear({ lines, level, combo = 0, b2b = false, gems = 0, stones = 0, prism = false }) {
+  /* blasts: extra rows taken by nova gems. pulsars: pulsar gems defused (cleared before erupting). */
+  function scoreClear({ lines, level, combo = 0, b2b = false, gems = 0, stones = 0, prism = false, blasts = 0, pulsars = 0 }) {
     const quad = lines === 4;
     let pts = LINE_POINTS[lines] * level, msg = LINE_MSG[lines];
     if (quad && b2b) { pts *= 1.5; msg = 'Back-to-back Burst!'; }
     if (combo > 0) { pts += 50 * combo * level; if (combo >= 2 && !quad) msg = 'Combo ' + combo; }
     if (gems) pts += 250 * gems * level;
     if (stones) { pts += 30 * stones * level; if (!msg || lines === 1) msg = 'Stone smashed!'; }
+    if (blasts) { pts += NOVA_POINTS * blasts * level; if (!quad) msg = blasts > 1 ? 'Nova chain ×' + blasts + '!' : 'Nova blast!'; }
+    if (pulsars) { pts += PULSAR_POINTS * pulsars * level; if (!quad) msg = 'Pulsar defused!'; }
     if (prism) pts *= 2;
     return { points: Math.round(pts), msg, quad, b2b: quad };
   }
+  const NOVA_POINTS = 150, PULSAR_POINTS = 400, MAGMA_POINTS = 300;
+  const coolPoints = (level, prism = false) => MAGMA_POINTS * level * (prism ? 2 : 1);
   /* Prism meter after a clear; it does not charge while Prism Time is running. */
-  function chargeAfterClear(charge, { lines, gems = 0, combo = 0, prism = false }) {
+  function chargeAfterClear(charge, { lines, gems = 0, combo = 0, prism = false, blasts = 0, pulsars = 0 }) {
     if (prism) return charge;
-    return Math.min(100, charge + LINE_CHARGE[lines] + gems * 15 + Math.max(0, combo) * 3);
+    return Math.min(100, charge + LINE_CHARGE[lines] + gems * 15 + Math.max(0, combo) * 3 + blasts * 10 + pulsars * 20);
   }
   const perfectClearBonus = level => 2000 * level;
   const softDropPoints = rows => rows;
   const hardDropPoints = rows => 2 * rows;
 
   /* ---------- levels, worlds, speed ---------- */
-  const startLevel = mode => (mode === 'master' ? 15 : 1);
-  const hasWorlds = mode => mode === 'marathon' || mode === 'master';
+  const startLevel = mode => (mode === 'master' ? 15 : mode === 'ascent' ? 31 : 1);
+  const hasWorlds = mode => mode === 'marathon' || mode === 'master' || mode === 'ascent';
   function levelFor(mode, lines, start = startLevel(mode)) {
     if (mode === 'sprint') return start;
     return Math.min(MAXLV, start + Math.floor(lines / 10));
@@ -209,18 +281,58 @@
   }
   const lockDelay = (mode, level) => (hasWorlds(mode) ? WORLDS[worldOf(level)][3] : 0.5);
   const riseEvery = (mode, level) => (hasWorlds(mode) ? WORLDS[worldOf(level)][4] : 0);
+  /* World features for this mode and level ({} outside Marathon, Master and Ascent). */
+  const features = (mode, level) => (hasWorlds(mode) ? WORLDS[worldOf(level)][5] : {});
+  /* Worlds a player may start Marathon from: every world whose first level they have reached. */
+  const unlockedWorlds = reached => WORLDS.map((w, i) => i).filter(i => WORLDS[i][0] <= Math.max(1, reached || 1));
   /* Seconds per row of gravity. */
   const gravity = level => Math.pow(0.8 - (level - 1) * 0.007, level - 1);
 
   /* ---------- obsidian stone rows ---------- */
   /* Pushes a stone row with one gap in from the floor. Returns false (and leaves the board alone)
      if the stack is already in the top two rows, which ends the game. */
-  function riseStone(board, gap) {
+  function riseRow(board, row) {
     if (board[0].some(Boolean) || board[1].some(Boolean)) return false;
     board.shift();
-    board.push(Array.from({ length: COLS }, (_, c) => (c === gap ? null : { c: STONE, g: false, s: 1 })));
+    board.push(row);
     return true;
   }
+  function riseStone(board, gap) {
+    return riseRow(board, Array.from({ length: COLS }, (_, c) => (c === gap ? null : { c: STONE, g: false, s: 1 })));
+  }
+
+  /* ---------- magma (world 8+) ---------- */
+  /* A solid magma row pushes up from the floor. It can't be cleared as a line. */
+  const riseMagma = board => riseRow(board, Array.from({ length: COLS }, () => ({ c: MAGMA, g: false, m: 1 })));
+  /* Removes the highest magma row (the stack above drops one). Returns its row index, or -1 if none. */
+  function coolMagma(board) {
+    for (let r = 0; r < board.length; r++) if (board[r][0] && board[r][0].m) {
+      board.splice(r, 1); board.unshift(emptyRow()); return r;
+    }
+    return -1;
+  }
+  const magmaCount = board => board.filter(r => r[0] && r[0].m).length;
+  /* A clear of this many lines at once cools one magma row. */
+  const COOL_LINES = 2;
+
+  /* ---------- pulsars (world 9+) ---------- */
+  /* Every locked piece ticks every pulsar on the board down by one. */
+  function tickPulsars(board) {
+    let n = 0;
+    board.forEach(r => r.forEach(c => { if (c && c.p != null) { c.p = Math.max(0, c.p - 1); n++; } }));
+    return n;
+  }
+  /* Pulsars at 0 that survived the clear erupt: each turns to stone. Returns how many erupted. */
+  function eruptPulsars(board) {
+    let n = 0;
+    board.forEach(r => r.forEach(c => { if (c && c.p === 0) { delete c.p; c.c = STONE; c.s = 1; n++; } }));
+    return n;
+  }
+  const minFuse = board => {
+    let m = Infinity;
+    board.forEach(r => r.forEach(c => { if (c && c.p != null) m = Math.min(m, c.p); }));
+    return m;
+  };
 
   /* ---------- daily challenge ---------- */
   /* Everyone playing on the same calendar day gets the same seed, so the same pieces, gems and twist. */
@@ -277,14 +389,15 @@
   }
 
   return {
-    COLS, ROWS, HID, PIECES, STONE, SHAPES, KICKS_I, KICKS_JLSTZ, MODES, WORLDS,
-    MAXLV, SPRINT_LINES, ULTRA_SECONDS, PRISM_T, LOCK_RESETS, GEM_CHANCE,
-    emptyRow, emptyBoard, newPiece, makeBag, randomizer, resetPiece, spawnPiece,
+    COLS, ROWS, HID, PIECES, STONE, MAGMA, SHAPES, SHARDS, SHARD_NAMES, SHARD_TYPES, KICKS_I, KICKS_JLSTZ, MODES, WORLDS,
+    MAXLV, SPRINT_LINES, ULTRA_SECONDS, PRISM_T, LOCK_RESETS, GEM_CHANCE, PULSAR_FUSE, PULSAR_ROWS, COOL_LINES,
+    NOVA_POINTS, PULSAR_POINTS, MAGMA_POINTS,
+    isShard, shapeOf, emptyRow, emptyBoard, newPiece, makeBag, randomizer, resetPiece, spawnPiece,
     rotCW, rotCCW, collide, tryRotate, ghostY, grounded, placePiece,
-    fullRows, clearRows, isEmpty, countSpecial, topRow, inDanger,
-    scoreClear, chargeAfterClear, perfectClearBonus, softDropPoints, hardDropPoints,
-    startLevel, hasWorlds, levelFor, worldOf, lockDelay, riseEvery, gravity,
-    riseStone, fmtTime, seeded,
+    fullRows, novaRows, clearRows, isEmpty, countSpecial, topRow, inDanger,
+    scoreClear, chargeAfterClear, coolPoints, perfectClearBonus, softDropPoints, hardDropPoints,
+    startLevel, hasWorlds, levelFor, worldOf, lockDelay, riseEvery, features, unlockedWorlds, gravity,
+    riseRow, riseStone, riseMagma, coolMagma, magmaCount, tickPulsars, eruptPulsars, minFuse, fmtTime, seeded,
     DAILY_EPOCH, TWISTS, dateKey, dayNumber, prevKey, dailySeed, dailyRules, updateStreak, liveStreak
   };
 });
