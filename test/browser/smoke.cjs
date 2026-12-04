@@ -90,6 +90,27 @@ const ok = m => console.log('ok -', m);
     const mlbl = await page.textContent('#modeLbl');
     /Daily #/.test(mlbl) ? ok(`${t} HUD shows "${mlbl}"`) : fail(`${t} HUD label ${mlbl}`);
 
+    /* Gem skins: picker lists 7, locked ones refuse, an earned one equips, saves and redraws */
+    await page.evaluate(() => { record(); state = 'menu'; G = null; show(''); menu(); });
+    const sk = await page.$$eval('#skins .sk', b => b.map(x => x.className));
+    sk.length === 7 && sk.filter(c => c.includes('lock')).length === 6 ? ok(`${t} skin picker: 7 skins, 6 locked`) : fail(`${t} skins ${JSON.stringify(sk)}`);
+    await page.click('.sk[data-s="neon"]');
+    (await page.evaluate(() => cfg.skin)) === 'crystal' ? ok(`${t} locked skin cannot be equipped`) : fail(`${t} locked skin equipped`);
+    await page.evaluate(() => { cfg.stats.lines = 99; persist(); });
+    await page.click('.mc[data-m="ultra"]');
+    await page.waitForFunction(() => state === 'play', null, { timeout: 5000 });
+    await page.evaluate(() => { G.lines = 5; G.score = 500; end("Time's up"); });
+    await page.waitForSelector('#ovEnd.show', { timeout: 4000 });
+    const unl = await page.textContent('#endSkin');
+    /Neon/.test(unl) && await page.isVisible('#endSkin') ? ok(`${t} end screen announces the Neon unlock`) : fail(`${t} unlock text "${unl}"`);
+    await page.click('#endSkin button[data-s="neon"]');
+    const sv = await page.evaluate(() => ({ ...JSON.parse(localStorage.getItem('prismfall1')), gem0: GEM[0], spr: SPR.length }));
+    sv.skin === 'neon' && sv.unlocked.includes('neon') && sv.stats.lines === 104 && sv.gem0 === '#00f0ff' && sv.spr === 14
+      ? ok(`${t} Neon equipped and saved (lifetime lines ${sv.stats.lines})`) : fail(`${t} skin save ${JSON.stringify({ skin: sv.skin, unlocked: sv.unlocked, lines: sv.stats.lines, gem0: sv.gem0 })}`);
+    await page.click('#bMenu2');
+    (await page.getAttribute('.sk[data-s="neon"]', 'class')).includes('on') ? ok(`${t} picker marks Neon as equipped`) : fail(`${t} picker not updated`);
+    await dailyRun(); /* back into a game for the next checks */
+
     await page.screenshot({ path: path.resolve(__dirname, `smoke-${vp.name}.png`) });
 
     /* ---------- levels 31-60 ---------- */

@@ -657,3 +657,88 @@ test('simulation: 3000 drops through Singularity rules never break the board', (
   }
   assert.ok(games > 0 && erupted > 0, JSON.stringify({ games, cleared, blasted, erupted }));
 });
+
+/* ---------------- gem skins and lifetime stats ---------------- */
+const prof = (stats = {}, extra = {}) => ({ stats: { ...PF.emptyStats(), ...stats }, streak: 0, seasons: {}, date: '2026-06-15', ...extra });
+
+test('stats: a game adds lines, bursts, gems and stones, and keeps best level and combo', () => {
+  let s = PF.emptyStats();
+  s = PF.addStats(s, { mode: 'marathon', lines: 42, bursts: 3, gems: 2, stones: 5, level: 12, maxCombo: 4 });
+  s = PF.addStats(s, { mode: 'ascent', lines: 8, bursts: 1, gems: 0, stones: 0, level: 33, maxCombo: 2 });
+  assert.deepEqual(s, { games: 2, lines: 50, bursts: 4, gems: 2, stones: 5, maxLevel: 33, bestCombo: 4 });
+});
+
+test('stats: only worlds modes count toward the best level; old saves still add up', () => {
+  assert.equal(PF.addStats(PF.emptyStats(), { mode: 'daily', lines: 10, level: 26 }).maxLevel, 0);
+  assert.equal(PF.addStats({ lines: 5 }, { mode: 'ultra', lines: 3 }).lines, 8);
+  assert.equal(PF.addStats(undefined, { mode: 'ultra', lines: 3 }).games, 1);
+});
+
+test('skins: Crystal free, every skin has 14 six-digit colours and a unique id, the rest start locked', () => {
+  assert.equal(PF.SKINS[0].id, 'crystal');
+  assert.equal(new Set(PF.SKINS.map(k => k.id)).size, PF.SKINS.length);
+  for (const k of PF.SKINS) {
+    assert.equal(k.colors.length, 14, k.id);
+    k.colors.forEach(c => assert.match(c, /^#[0-9a-f]{6}$/, k.id));
+  }
+  assert.ok(PF.skinUnlocked(PF.SKINS[0], prof()));
+  PF.SKINS.slice(1).forEach(k => assert.ok(!PF.skinUnlocked(k, prof({}, { date: '2026-12-28' })), k.id + ' must start locked'));
+});
+
+test('skins: progress counts up and caps at the target', () => {
+  const neon = PF.skinById('neon');
+  assert.deepEqual(PF.skinProgress(neon, prof({ lines: 37 })), { have: 37, need: 100, done: false, open: true });
+  assert.deepEqual(PF.skinProgress(neon, prof({ lines: 250 })), { have: 100, need: 100, done: true, open: true });
+});
+
+test('skins: each lifetime unlock rule opens at its target', () => {
+  assert.ok(PF.skinUnlocked(PF.skinById('neon'), prof({ lines: 100 })));
+  assert.ok(PF.skinUnlocked(PF.skinById('marble'), prof({ bursts: 10 })));
+  assert.ok(!PF.skinUnlocked(PF.skinById('marble'), prof({ bursts: 9 })));
+  assert.ok(PF.skinUnlocked(PF.skinById('supernova'), prof({ maxLevel: 25 })));
+  assert.ok(!PF.skinUnlocked(PF.skinById('festival'), prof({}, { streak: 2 })));
+  assert.ok(PF.skinUnlocked(PF.skinById('festival'), prof({}, { streak: 3 })));
+});
+
+test('seasons: Christmas runs through December, New Year wraps into January keyed by its start year', () => {
+  const xmas = PF.skinById('xmas').season, ny = PF.skinById('newyear').season;
+  assert.equal(PF.seasonKey(xmas, '2026-12-01'), 'xmas-2026');
+  assert.equal(PF.seasonKey(xmas, '2026-12-31'), 'xmas-2026');
+  assert.equal(PF.seasonKey(xmas, '2027-01-01'), null);
+  assert.equal(PF.seasonKey(xmas, '2026-11-30'), null);
+  assert.equal(PF.seasonKey(ny, '2026-12-25'), null);
+  assert.equal(PF.seasonKey(ny, '2026-12-26'), 'newyear-2026');
+  assert.equal(PF.seasonKey(ny, '2027-01-10'), 'newyear-2026');
+  assert.equal(PF.seasonKey(ny, '2027-01-11'), null);
+  assert.equal(PF.seasonKey(undefined, '2026-12-26'), null);
+});
+
+test('seasons: a game counts toward every season open that day, and only those', () => {
+  const g = { mode: 'marathon', lines: 12, bursts: 1, level: 3 };
+  let s = PF.addSeasonStats({}, '2026-12-10', g);
+  assert.deepEqual(Object.keys(s), ['xmas-2026']);
+  s = PF.addSeasonStats(s, '2026-12-28', g);
+  assert.equal(s['xmas-2026'].lines, 24);
+  assert.equal(s['newyear-2026'].bursts, 1);
+  assert.deepEqual(PF.addSeasonStats({}, '2026-07-01', g), {});
+});
+
+test('seasons: festive skins unlock only from lines played in their own window', () => {
+  const xmas = PF.skinById('xmas'), ny = PF.skinById('newyear');
+  const seasons = { 'xmas-2026': { lines: 40 }, 'newyear-2026': { bursts: 1 }, 'xmas-2025': { lines: 500 } };
+  assert.ok(PF.skinUnlocked(xmas, prof({ lines: 0 }, { seasons, date: '2026-12-20' })));
+  assert.ok(!PF.skinUnlocked(xmas, prof({ lines: 9999 }, { seasons: {}, date: '2026-12-20' })), 'lifetime lines do not count');
+  const off = PF.skinProgress(xmas, prof({}, { seasons, date: '2027-03-01' }));
+  assert.equal(off.open, false); assert.equal(off.done, false);
+  assert.ok(PF.skinUnlocked(ny, prof({}, { seasons, date: '2027-01-04' })));
+  assert.ok(!PF.skinUnlocked(ny, prof({}, { seasons, date: '2026-12-20' })), 'New Year not open yet');
+});
+
+test('skins: newUnlocks lists only what changed', () => {
+  const before = prof({ lines: 95, bursts: 9 });
+  const after = prof(PF.addStats(before.stats, { mode: 'marathon', lines: 10, bursts: 1, level: 5 }));
+  assert.deepEqual(PF.newUnlocks(before, after).sort(), ['marble', 'neon']);
+  assert.deepEqual(PF.newUnlocks(after, after), []);
+  assert.deepEqual(PF.newUnlocks(prof({}, { streak: 2 }), prof({}, { streak: 3 })), ['festival']);
+  assert.equal(PF.skinById('nope').id, 'crystal');
+});

@@ -50,6 +50,8 @@
   <p>Cut gems fall into a crystal well. Fit them into full lines and they shatter into light.</p>
   <button class="btn" id="bResume" style="width:100%;margin:4px 0 12px" hidden>Resume</button>
   <div id="modes"></div>
+  <h3>Gem skins</h3>
+  <div class="skins" id="skins"></div>
   <h3>Sound</h3>
   <div class="tog"><button class="btn ghost" id="mMusic"></button><button class="btn ghost" id="mSfx"></button></div>
   <div class="row"><button class="btn ghost" id="bHow">How to play</button></div>
@@ -68,6 +70,7 @@
     <li><b>Levels 31–60</b> (Marathon and <b>Ascent</b>): five more worlds, each with a new twist. <b>Shardstorm</b> (31) adds 5-block shards and <b>nova</b> gems that blast the row below. <b>Mirage</b> (37) fades settled gems to glass. <b>Magma</b> (43) raises solid rows that only a 2+ line clear can cool. <b>Pulsar</b> (49) gems count down and erupt into stone if you don't clear them. <b>Singularity</b> (55–60) throws everything at you.</li>
     <li>Marathon remembers the highest world you reach. Next time, pick it to start there.</li>
     <li><b>Daily Challenge</b>: a new 2-minute game every day. Everyone gets the same pieces and the same twist (Gem Rush, Stone Day, Fast Start or Classic). Play once a day to build a streak, then copy your result to challenge friends.</li>
+    <li><b>Gem skins</b>: earn new looks for your blocks (Neon, Diwali Lights, Marble, Supernova) by clearing lines, scoring Prism Bursts, keeping a Daily streak and reaching level 25. Festive skins (Christmas Frost in December, New Year Gold from 26 Dec to 10 Jan) can only be earned in season. Pick one in the menu.</li>
     <li>Phone: ◀ and ▶ sit at the edges, Rotate is the big centre button, with Soft drop and Hard drop beside it. Tap the Hold box to hold. You can also tap the well to rotate, drag to move, flick down to drop and flick up to hold.</li>
   </ul>
   <div class="row"><button class="btn" id="bHowOk">Got it</button></div>
@@ -98,6 +101,7 @@
   <h2 id="endT">Game over</h2>
   <div class="big" id="endBig">0</div>
   <div class="res" id="endRes"></div>
+  <div class="unl" id="endSkin" hidden></div>
   <div class="row"><button class="btn" id="bAgain">Play again</button><button class="btn ghost" id="bCopy">Copy result</button><button class="btn ghost" id="bMenu2">Menu</button></div>
 </div></div>
 
